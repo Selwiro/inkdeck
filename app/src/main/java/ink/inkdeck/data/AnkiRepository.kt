@@ -148,10 +148,7 @@ class AnkiRepository(
     suspend fun renderCard(cardId: Long): RenderedCard = withBackend { renderCardInBackend(cardId) }
 
     /** 媒体文件路径；不存在（或被引用但没导入）时返回 null。 */
-    fun mediaFile(name: String): File? {
-        val file = File(mediaDir, name)
-        return file.takeIf { it.isFile }
-    }
+    fun mediaFile(name: String): File? = resolveMediaFile(mediaDir, name)
 
     private fun AnkiBackend.cardIdsInDeckInBackend(deckName: String): List<Long> {
         val search = callDecoding(

@@ -197,11 +197,79 @@ class MiniHtmlTest {
 
         val tag = MiniHtml.render(
             html = "<div><span class=\"tag\">x</span></div>",
-            css = ".tag { font-size: 10px; }",
+            css = ".tag { font-size: 14px; }",
             baseSizeSp = 26f,
             scale = scale,
         ).filterIsInstance<RenderBlock.Paragraph>().single()
-        assertEquals(10f * scale, tag.spans.first().style.sizeSp!!, 0.01f)
+        assertEquals(14f * scale, tag.spans.first().style.sizeSp!!, 0.01f)
+    }
+
+    @Test
+    fun plusInMediaNameIsPreserved() {
+        val image = MiniHtml.render("<div><img src=\"photo+1.png\"></div>")
+            .filterIsInstance<RenderBlock.Image>()
+            .single()
+        assertEquals("photo+1.png", image.name)
+    }
+
+    @Test
+    fun whitespaceBetweenInlineTagsIsPreserved() {
+        val text = MiniHtml.render("<div><b>a</b> <b>b</b></div>")
+            .filterIsInstance<RenderBlock.Paragraph>()
+            .single()
+            .spans
+            .joinToString("") { it.text }
+        assertEquals("a b", text)
+    }
+
+    @Test
+    fun imagesInsideDisplayNoneAreNotEmitted() {
+        val html = "<div><span style=\"display:none\"><img src=\"hidden.png\"></span><span>shown</span></div>"
+        val blocks = MiniHtml.render(html)
+        assertTrue("display:none 内的图片不应出现", blocks.none { it is RenderBlock.Image })
+        val text = blocks.filterIsInstance<RenderBlock.Paragraph>().joinToString("") { it.text() }
+        assertTrue(text.contains("shown"))
+    }
+
+    @Test
+    fun greaterThanInsideAttributeValueDoesNotEndTheTag() {
+        val html = "<div><span title=\"a > b\">x</span> y</div>"
+        val blocks = MiniHtml.render(html).filterIsInstance<RenderBlock.Paragraph>()
+        assertEquals(1, blocks.size)
+        assertTrue(blocks.single().text().contains("x"))
+        assertTrue(blocks.single().text().contains("y"))
+    }
+
+    @Test
+    fun tinyCssFontIsClampedToReadableMinimum() {
+        val paragraph = MiniHtml.render(
+            html = "<div><span class=\"tag\">x</span></div>",
+            css = ".tag { font-size: 10px; }",
+        ).filterIsInstance<RenderBlock.Paragraph>().single()
+        assertEquals(18f, paragraph.spans.first().style.sizeSp!!, 0.01f)
+    }
+
+    @Test
+    fun negativePaddingIsClampedToZero() {
+        val group = MiniHtml.render(
+            html = "<div class=\"box\">x</div>",
+            css = ".box { border: 1px solid #000; padding: -5px; margin: -20px; }",
+        ).filterIsInstance<RenderBlock.Group>().single()
+        assertEquals(0f, group.style.padding, 0.01f)
+        assertEquals(0f, group.style.marginTop, 0.01f)
+        assertEquals(0f, group.style.marginBottom, 0.01f)
+    }
+
+    @Test
+    fun deeplyNestedMarkupDoesNotOverflowTheStack() {
+        val html = buildString {
+            repeat(500) { append("<div>") }
+            append("deep")
+            repeat(500) { append("</div>") }
+        }
+        val text = MiniHtml.render(html).filterIsInstance<RenderBlock.Paragraph>()
+            .joinToString("") { it.text() }
+        assertTrue("深层嵌套仍应保留文字", text.contains("deep"))
     }
 
     private fun RenderBlock.Paragraph.text(): String = spans.joinToString("") { it.text }

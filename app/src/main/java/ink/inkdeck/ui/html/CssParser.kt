@@ -178,21 +178,27 @@ object CssParser {
 
         return BlockStyle(
             borderColor = if (visibleBorder > 0f) borderColor ?: "#000000" else null,
-            borderWidth = visibleBorder,
-            padding = declarations["padding"]?.let { lengthPx(it, parentSizeSp, scale) } ?: 0f,
-            marginTop = declarations["margin"]?.let { lengthPx(it, parentSizeSp, scale) }
-                ?: declarations["margin-top"]?.let { lengthPx(it, parentSizeSp, scale) } ?: 0f,
-            marginBottom = declarations["margin"]?.let { lengthPx(it, parentSizeSp, scale) }
-                ?: declarations["margin-bottom"]?.let { lengthPx(it, parentSizeSp, scale) } ?: 0f,
+            borderWidth = visibleBorder.coerceIn(0f, 8f),
+            padding = declarations["padding"]?.let { lengthPx(it, parentSizeSp, scale) }
+                ?.let(::clampSpacing) ?: 0f,
+            marginTop = (declarations["margin"]?.let { lengthPx(it, parentSizeSp, scale) }
+                ?: declarations["margin-top"]?.let { lengthPx(it, parentSizeSp, scale) } ?: 0f)
+                .let(::clampSpacing),
+            marginBottom = (declarations["margin"]?.let { lengthPx(it, parentSizeSp, scale) }
+                ?: declarations["margin-bottom"]?.let { lengthPx(it, parentSizeSp, scale) } ?: 0f)
+                .let(::clampSpacing),
             align = when (declarations["text-align"]) {
                 "center" -> HtmlAlign.CENTER
                 "right" -> HtmlAlign.END
                 else -> parentAlign
             },
             listStyle = declarations["list-style-type"],
-            lineHeight = declarations["line-height"]?.toFloatOrNull(),
+            lineHeight = declarations["line-height"]?.toFloatOrNull()?.coerceIn(0.8f, 3f),
         )
     }
+
+    /** 负 padding/margin 会把内容推出屏幕，极端值也会破坏分页；限制在可读范围内。 */
+    private fun clampSpacing(value: Float): Float = value.coerceIn(0f, 96f)
 
     /** `1px solid #ccc` → (1f, "solid", "#ccc") */
     private fun parseBorder(value: String, scale: Float): Triple<Float, String, String?> {
@@ -237,8 +243,7 @@ object CssParser {
             "smaller" to parentSizeSp * 0.85f,
             "larger" to parentSizeSp * 1.2f,
         )
-        named[trimmed]?.let { return it }
-        return when {
+        val raw = named[trimmed] ?: when {
             trimmed.endsWith("px") ->
                 (trimmed.dropLast(2).toFloatOrNull() ?: 0f) * scale
             trimmed.endsWith("pt") ->
@@ -248,6 +253,8 @@ object CssParser {
                 (trimmed.dropLast(1).toFloatOrNull() ?: 0f) / 100f * parentSizeSp
             trimmed.endsWith("rem") -> (trimmed.dropLast(3).toFloatOrNull() ?: 0f) * 18f * scale
             else -> trimmed.toFloatOrNull()
-        }?.coerceIn(10f, 80f)
+        }
+        // 墨水屏正文不小于 18sp；模板里的小字号标签也抬到这个下限。
+        return raw?.coerceIn(18f, 80f)
     }
 }

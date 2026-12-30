@@ -164,6 +164,7 @@
 
     <!-- Media -->
     <string name="media_missing_image">(missing image: %1$s)</string>
+    <string name="media_loading_image">Loading image: %1$s</string>
     <string name="media_undecodable_image">(cannot decode: %1$s)</string>
     <string name="media_missing_audio">(missing audio: %1$s)</string>
 

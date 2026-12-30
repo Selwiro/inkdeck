@@ -50,7 +50,7 @@ data class RenderedCard(
 internal fun htmlImages(html: String): List<String> {
     val regex = Regex("""<img[^>]+src\s*=\s*["']?([^"'>\s]+)""", RegexOption.IGNORE_CASE)
     return regex.findAll(html)
-        .mapNotNull { it.groupValues.getOrNull(1)?.let(::decodeMediaName) }
+        .mapNotNull { it.groupValues.getOrNull(1)?.let(::percentDecodeMediaName) }
         .filter { it.isNotBlank() }
         .distinct()
         .toList()
@@ -60,15 +60,11 @@ internal fun htmlImages(html: String): List<String> {
 internal fun htmlSounds(html: String): List<String> {
     val regex = Regex("""\[sound:([^\]]+)]""", RegexOption.IGNORE_CASE)
     return regex.findAll(html)
-        .mapNotNull { it.groupValues.getOrNull(1)?.let(::decodeMediaName) }
+        .mapNotNull { it.groupValues.getOrNull(1)?.let(::percentDecodeMediaName) }
         .filter { it.isNotBlank() }
         .distinct()
         .toList()
 }
-
-private fun decodeMediaName(raw: String): String = runCatching {
-    java.net.URLDecoder.decode(raw, "UTF-8")
-}.getOrDefault(raw)
 
 /** 复习队列里的一个条目：渲染结果 + 后端给出的四档调度状态。 */
 data class ReviewCard(

@@ -9,6 +9,7 @@ import android.media.AudioManager
 import android.media.MediaPlayer
 import android.os.Handler
 import android.os.Looper
+import android.util.LruCache
 import android.util.Log
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
@@ -81,20 +82,55 @@ internal fun MediaImage(
         LatexFallback(name, latexSources)
         return
     }
-    val bitmap by produceState<Bitmap?>(initialValue = null, file.absolutePath) {
-        value = withContext(Dispatchers.IO) { decodeSampled(file) }
+    val identity = "${file.absolutePath}|${file.lastModified()}|${file.length()}"
+    val imageState by produceState<ImageLoadState>(initialValue = ImageLoadState.Loading, identity) {
+        value = withContext(Dispatchers.IO) {
+            val cached = ImageCache.get(identity)
+            if (cached != null) return@withContext ImageLoadState.Ready(cached)
+            val decoded = decodeSampled(file)
+            if (decoded == null) {
+                ImageLoadState.Failed
+            } else {
+                ImageCache.put(identity, decoded)
+                ImageLoadState.Ready(decoded)
+            }
+        }
     }
-    val image = bitmap
     Spacer(Modifier.height(8.dp))
-    if (image == null) {
-        InkText(text = stringResource(R.string.media_undecodable_image, name), size = 16.sp)
-    } else {
-        Image(
-            bitmap = image.asImageBitmap(),
+    when (val state = imageState) {
+        ImageLoadState.Loading -> InkText(
+            text = stringResource(R.string.media_loading_image, name),
+            size = 16.sp,
+        )
+        ImageLoadState.Failed -> InkText(
+            text = stringResource(R.string.media_undecodable_image, name),
+            size = 16.sp,
+        )
+        is ImageLoadState.Ready -> Image(
+            bitmap = state.bitmap.asImageBitmap(),
             contentDescription = name,
             modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
             contentScale = ContentScale.Fit,
         )
+    }
+}
+
+private sealed interface ImageLoadState {
+    data object Loading : ImageLoadState
+    data class Ready(val bitmap: Bitmap) : ImageLoadState
+    data object Failed : ImageLoadState
+}
+
+/** 按文件身份缓存解码结果，上限 8MB，避免同一卡片反复解码或低内存设备无限堆积。 */
+private object ImageCache {
+    private val cache = object : LruCache<String, Bitmap>(8 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
+    }
+
+    fun get(key: String): Bitmap? = cache.get(key)
+
+    fun put(key: String, value: Bitmap) {
+        cache.put(key, value)
     }
 }
 

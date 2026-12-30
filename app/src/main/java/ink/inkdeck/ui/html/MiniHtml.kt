@@ -1,5 +1,7 @@
 package ink.inkdeck.ui.html
 
+import ink.inkdeck.data.percentDecodeMediaName
+
 /**
  * 极简 HTML 树 + CSS 子集渲染。
  *
@@ -93,7 +95,7 @@ object MiniHtml {
         baseSizeSp: Float = 18f,
         scale: Float = 1f,
     ): List<RenderBlock> {
-        val (body, styleText) = splitStyle(html)
+        val (body, styleText) = splitStyle(html.take(MAX_HTML_CHARS))
         val rules = CssParser.parse(styleText + "\n" + css)
         val root = Parser(body).parse()
 
@@ -421,6 +423,8 @@ object MiniHtml {
         node.children.forEach { child ->
             if (child is HtmlNode.Element) {
                 val tag = child.tag.lowercase()
+                val declarations = CssParser.declarationsFor(child, rules)
+                if (declarations["display"]?.trim() == "none") return@forEach
                 when {
                     tag == "img" -> child.attributes["src"]?.let { images += decode(it) }
                     BLOCK_TAGS.contains(tag) -> Unit
@@ -482,8 +486,7 @@ object MiniHtml {
     )
     private val TTS_OPEN_OR_CLOSE = Regex("\\[/?anki:tts[^\\]]*]", RegexOption.IGNORE_CASE)
 
-    private fun decode(raw: String): String =
-        runCatching { java.net.URLDecoder.decode(raw, "UTF-8") }.getOrDefault(raw)
+    private fun decode(raw: String): String = percentDecodeMediaName(raw)
 
     /**
      * 把 `<style>` 与 `<script>` 从正文里摘出来：
@@ -501,11 +504,13 @@ object MiniHtml {
 
     private class Parser(private val input: String) {
         private var pos = 0
+        private var nodeCount = 0
 
         fun parse(): HtmlNode.Element {
             val root = HtmlNode.Element("#root", emptyMap())
             val stack = ArrayDeque<HtmlNode.Element>().apply { add(root) }
             while (pos < input.length) {
+                if (nodeCount >= MAX_NODES) break
                 when {
                     input.startsWith("<!--", pos) -> {
                         val end = input.indexOf("-->", pos)
@@ -517,7 +522,11 @@ object MiniHtml {
                     else -> {
                         val next = input.indexOf('<', pos).let { if (it < 0) input.length else it }
                         val text = input.substring(pos, next)
-                        if (text.isNotBlank()) stack.last().children += HtmlNode.Text(text)
+                        // 空白文本节点也要保留：<b>a</b> <b>b</b> 之间的空格在行内拼接时有意义。
+                        if (text.isNotEmpty()) {
+                            stack.last().children += HtmlNode.Text(text)
+                            nodeCount++
+                        }
                         pos = next
                     }
                 }
@@ -526,9 +535,9 @@ object MiniHtml {
         }
 
         private fun parseTag(stack: ArrayDeque<HtmlNode.Element>) {
-            val end = input.indexOf('>', pos).let { if (it < 0) input.length else it }
+            val end = findTagEnd(pos)
             val raw = input.substring(pos + 1, end).trim()
-            pos = end + 1
+            pos = (end + 1).coerceAtMost(input.length)
             if (raw.isEmpty()) return
             if (raw.startsWith("/")) {
                 if (stack.size > 1) stack.removeLast()
@@ -541,7 +550,29 @@ object MiniHtml {
             val attrs = parseAttributes(if (space < 0) "" else content.substring(space))
             val element = HtmlNode.Element(tag, attrs)
             stack.last().children += element
-            if (!selfClosing && !VOID_TAGS.contains(tag)) stack.addLast(element)
+            nodeCount++
+            // 深度上限：畸形模板不能把解析器/渲染递归推到栈溢出。
+            if (!selfClosing && !VOID_TAGS.contains(tag) && stack.size < MAX_DEPTH) {
+                stack.addLast(element)
+            }
+        }
+
+        /** 找标签结束的 `>`，跳过引号内的字符（属性值里可以出现 `>`）。 */
+        private fun findTagEnd(start: Int): Int {
+            var quote: Char? = null
+            var i = start
+            while (i < input.length) {
+                val c = input[i]
+                if (quote != null) {
+                    if (c == quote) quote = null
+                } else if (c == '"' || c == '\'') {
+                    quote = c
+                } else if (c == '>') {
+                    return i
+                }
+                i++
+            }
+            return input.length
         }
 
         private fun parseAttributes(text: String): Map<String, String> {
@@ -557,4 +588,8 @@ object MiniHtml {
             return map
         }
     }
+
+    private const val MAX_HTML_CHARS = 2_000_000
+    private const val MAX_NODES = 20_000
+    private const val MAX_DEPTH = 64
 }
