@@ -239,11 +239,10 @@ The verified combination and troubleshooting notes are in [`docs/build/environme
 Build the native library first, or after changing rslib / bridge:
 
 ```sh
-./rslib/build-android.sh                             # arm64-v8a only by default
-ABI=arm64-v8a,armeabi-v7a ./rslib/build-android.sh   # both ABIs for release
+./rslib/build-android.sh   # builds arm64-v8a + armeabi-v7a and syncs the descriptor into app assets
 ```
 
-The script fetches the pinned upstream anki tag, builds the bridge and places `librslib_bridge.so` in `app/src/main/jniLibs/`. `ANDROID_NDK_HOME` must be set; install the NDK first if it is missing.
+The script fetches or reuses the pinned upstream anki tag (an existing `rslib/anki/` checkout is verified against the tag), builds the bridge, places `librslib_bridge.so` in `app/src/main/jniLibs/` and `anki_descriptors.bin` in `app/src/main/assets/`. `ANDROID_NDK_HOME` must be set; install the NDK first if it is missing. The `.so` files and descriptor are not committed; if they are missing, Gradle's `verifyNativeArtifacts` fails instead of producing an APK that installs but cannot open a collection.
 
 ### Building a debug APK
 
@@ -285,11 +284,13 @@ There are **31 instrumentation tests** (rslib runtime channel, import, paged bro
 The [GitHub Actions workflow](https://github.com/Selwiro/inkdeck/actions/workflows/ci.yml) runs automatically on pushes and pull requests to `main`:
 
 - Ubuntu, JDK 17 and the Android SDK with `platforms;android-37.0` and `build-tools;36.0.0`;
-- Gradle dependency caching through `gradle/actions/setup-gradle`;
-- `./gradlew testDebugUnitTest assembleDebug --console=plain --stacktrace`;
-- uploads the debug APK and unit-test reports (HTML + XML) as artifacts, with logs pointing at the failing task or test.
+- installs NDK 27.3, Rust 1.100, cargo-ndk 4.1.2 and protoc, then runs `rslib/build-android.sh` for both ABIs and the descriptor;
+- caches Gradle dependencies through `gradle/actions/setup-gradle`;
+- runs `./gradlew testDebugUnitTest assembleDebug`, then `assembleRelease -Pinkdeck.abiSplits=true` with an ephemeral test signing key generated for that run;
+- inspects the APKs for `assets/anki_descriptors.bin`, `lib/arm64-v8a/librslib_bridge.so` and `lib/armeabi-v7a/librslib_bridge.so`, and verifies the release signatures with `apksigner`;
+- uploads the debug APK, release APKs and unit-test reports (HTML + XML) as artifacts, with logs pointing at the failing task or test.
 
-The workflow uses no secrets and does not sign releases. Note that the CI debug APK is for build/test verification and **does not contain the rslib native libraries** (`app/src/main/jniLibs/` is generated locally by `rslib/build-android.sh` and is not committed); build locally for a runnable APK. Emulator `connectedDebugAndroidTest` remains an optional step and is not enabled in CI yet.
+The workflow needs no repository secrets: the CI signing key is generated per run only to verify the signing path and is not a release key. Emulator `connectedDebugAndroidTest` is still not enabled in CI.
 
 ### Building a release APK
 
@@ -316,7 +317,7 @@ Signing reads only environment variables or user-level Gradle properties; keysto
 | `INKDECK_RELEASE_KEY_ALIAS` | Key alias |
 | `INKDECK_RELEASE_KEY_PASSWORD` | Key password |
 
-Without them the build falls back to the debug key so `assembleRelease` can still be verified; release packages must use the fixed production key. Changing the key changes the signature, so uninstall the old package first.
+If any of them is missing, every release packaging task fails in `verifyReleaseSigning`; the build never falls back to the debug key. Use debug builds for development verification. Release packages must use the fixed production key. Changing the key changes the signature, so uninstall the old package first.
 
 ### Build mirror
 

@@ -66,6 +66,20 @@ brew install protobuf
 export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.3.13750724"
 ```
 
+## 干净 clone 的构建顺序
+
+`.so`、`anki_descriptors.bin` 与上游 `rslib/anki/` 都不入库，必须先生成：
+
+```sh
+cd work/app
+./rslib/build-android.sh                 # 默认 arm64-v8a + armeabi-v7a
+./gradlew :app:assembleDebug
+```
+
+脚本会核对 `rslib/anki/` 的实际 tag（期望 `26.09.4`），tag 不符直接失败；Gradle 的
+`verifyNativeArtifacts` 会在缺少 `.so` 或 descriptor 时失败。CI 按同样顺序构建，
+并用临时密钥验证 release 签名与 APK 内容。
+
 `bindgen` 相关依赖若报找不到 `libclang`，再执行 `brew install llvm`。
 
 ## 阿里云镜像

@@ -116,6 +116,11 @@ private fun VersionAndLicense() {
         size = 20.sp,
         weight = FontWeight.Bold,
     )
+    Spacer(Modifier.height(inkDp(6.dp)))
+    InkText(
+        text = stringResource(R.string.about_rslib_tag, BuildConfig.ANKI_TAG),
+        size = 16.sp,
+    )
     Spacer(Modifier.height(inkDp(24.dp)))
     InkSectionTitle(stringResource(R.string.about_license_title))
     Spacer(Modifier.height(inkDp(4.dp)))

@@ -204,6 +204,7 @@
     <string name="about_title">关于纸屏牌组</string>
     <string name="about_version">版本</string>
     <string name="about_version_value">%1$s（构建 %2$d）</string>
+    <string name="about_rslib_tag">rslib 上游：%1$s</string>
     <string name="about_license_title">许可</string>
     <string name="about_license_body">纸屏牌组以 GNU AGPL-3.0-or-later 发布。你可以再分发与修改，源码须以同一许可保持可得。</string>
     <string name="about_source_title">源码地址</string>

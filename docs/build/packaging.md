@@ -80,8 +80,8 @@ Gradle 从**环境变量或用户级 gradle 属性**读取，两者都不进仓�
 | `INKDECK_RELEASE_KEY_ALIAS` / `inkdeck.releaseKeyAlias` | 别名 |
 | `INKDECK_RELEASE_KEY_PASSWORD` / `inkdeck.releaseKeyPassword` | 别名口令 |
 
-未配置时回退到 debug 签名（`~/.android/debug.keystore`），保证 `assembleRelease` 随时可验证；
-`storePassword = "android"` 只是 Android 调试密钥的公共口令，不是秘密。
+未配置完整时任何 release 打包任务会在 `verifyReleaseSigning` 失败，**不会回退到 debug 签名**；
+开发验证请用 debug 包。`storePassword = "android"` 只是 Android 调试密钥的公共口令，不是秘密。
 
 ### 从零重建密钥库
 
@@ -107,6 +107,11 @@ $ANDROID_HOME/build-tools/36.0.0/apksigner verify -v --print-certs \
 ```
 
 期望输出：`Verifies`、v2 = true、v3 = true、证书 DN 为 `CN=Inkdeck`。
+
+构建前还必须已有 `rslib/build-android.sh` 生成的原生库与 descriptor：Gradle 的
+`verifyNativeArtifacts` 会检查 `app/src/main/assets/anki_descriptors.bin` 与两个 ABI 的
+`librslib_bridge.so`，缺失时在 `preBuild` 前直接失败。`.so` 与 descriptor 不入库，
+CI 通过 `rslib/build-android.sh` 重建并用 `unzip -l` 校验 APK 内容、用 `apksigner` 校验签名。
 2026-11-18 实测：release 包装机启动后牌组列表正常显示、导入 27 张笔记、复习 1 张，无 FATAL。
 2026-11-18 InkPad X 实测：`app-armeabi-v7a-release.apk` 在 Android 8.1 安装运行，导入/复习/音频正常。
 

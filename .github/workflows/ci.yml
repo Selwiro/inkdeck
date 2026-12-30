@@ -16,9 +16,9 @@ concurrency:
 
 jobs:
   build-and-test:
-    name: Unit tests and debug build
+    name: Native build, unit tests, debug and signed release
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -40,13 +40,81 @@ jobs:
           fi
           test -x "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses >/dev/null || true
-          "$SDKMANAGER" "platforms;android-37.0" "build-tools;36.0.0"
+          "$SDKMANAGER" "platforms;android-37.0" "build-tools;36.0.0" "ndk;27.3.13750724"
+
+      - name: Install native toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y protobuf-compiler
+          rustup toolchain install 1.100.0 --profile minimal
+          rustup default 1.100.0
+          rustup target add aarch64-linux-android armv7-linux-androideabi --toolchain 1.100.0
+          cargo install cargo-ndk --version 4.1.2 --locked
+
+      - name: Cache Anki source and Rust build
+        uses: actions/cache@v4
+        with:
+          path: |
+            rslib/anki
+            rslib/bridge/target
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: anki-${{ runner.os }}-26.09.4-${{ hashFiles('rslib/bridge/Cargo.lock', 'rslib/build-android.sh') }}
+          restore-keys: |
+            anki-${{ runner.os }}-26.09.4-
+
+      - name: Build rslib bridge (arm64-v8a, armeabi-v7a)
+        env:
+          ABI: arm64-v8a,armeabi-v7a
+          ANKI_TAG: 26.09.4
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          export ANDROID_NDK_HOME="$SDK_ROOT/ndk/27.3.13750724"
+          ./rslib/build-android.sh
 
       - name: Set up Gradle (with dependency cache)
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Run JVM unit tests and assembleDebug
+      - name: Run JVM unit tests and build debug
         run: ./gradlew testDebugUnitTest assembleDebug --console=plain --stacktrace
+
+      - name: Create ephemeral CI signing key
+        run: |
+          # 仅用于 CI 验证 release 构建与签名校验；每次运行现生成，不写入仓库、不是发布密钥。
+          KEYSTORE="$RUNNER_TEMP/inkdeck-ci.jks"
+          PASS="ci-inkdeck-$(openssl rand -hex 12)"
+          keytool -genkeypair -v -keystore "$KEYSTORE" -storetype PKCS12 \
+            -alias inkdeck-ci -keyalg RSA -keysize 2048 -validity 30 \
+            -storepass "$PASS" -keypass "$PASS" \
+            -dname "CN=Inkdeck CI, OU=Inkdeck, O=Inkdeck, C=CN"
+          {
+            echo "INKDECK_RELEASE_KEYSTORE=$KEYSTORE"
+            echo "INKDECK_RELEASE_STORE_PASSWORD=$PASS"
+            echo "INKDECK_RELEASE_KEY_ALIAS=inkdeck-ci"
+            echo "INKDECK_RELEASE_KEY_PASSWORD=$PASS"
+          } >> "$GITHUB_ENV"
+
+      - name: Build signed release APKs (ABI splits)
+        run: ./gradlew assembleRelease -Pinkdeck.abiSplits=true --console=plain --stacktrace
+
+      - name: Verify native artifacts and release signatures
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          APKSIGNER="$(ls "$SDK_ROOT"/build-tools/*/apksigner | sort -V | tail -1)"
+          test -f app/build/outputs/apk/debug/app-debug.apk
+          unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -q 'assets/anki_descriptors.bin'
+          unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -q 'lib/arm64-v8a/librslib_bridge.so'
+          UNIVERSAL=app/build/outputs/apk/release/app-universal-release.apk
+          test -f "$UNIVERSAL"
+          unzip -l "$UNIVERSAL" | grep -q 'assets/anki_descriptors.bin'
+          unzip -l "$UNIVERSAL" | grep -q 'lib/arm64-v8a/librslib_bridge.so'
+          unzip -l "$UNIVERSAL" | grep -q 'lib/armeabi-v7a/librslib_bridge.so'
+          unzip -l app/build/outputs/apk/release/app-arm64-v8a-release.apk | grep -q 'lib/arm64-v8a/librslib_bridge.so'
+          unzip -l app/build/outputs/apk/release/app-armeabi-v7a-release.apk | grep -q 'lib/armeabi-v7a/librslib_bridge.so'
+          for apk in app/build/outputs/apk/release/*.apk; do
+            "$APKSIGNER" verify --print-certs "$apk"
+          done
 
       - name: Upload debug APK
         if: always()
@@ -54,6 +122,14 @@ jobs:
         with:
           name: inkdeck-debug-apk
           path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: warn
+
+      - name: Upload release APKs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: inkdeck-release-apks
+          path: app/build/outputs/apk/release/*.apk
           if-no-files-found: warn
 
       - name: Upload unit test reports

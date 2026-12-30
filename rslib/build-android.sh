@@ -17,7 +17,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 RSLIB_DIR="$ROOT/rslib"
 ANKI_DIR="$RSLIB_DIR/anki"
 ANKI_TAG="${ANKI_TAG:-26.09.4}"
-ABI="${ABI:-arm64-v8a}"
+ABI="${ABI:-arm64-v8a,armeabi-v7a}"
 PLATFORM="${PLATFORM:-26}"
 
 : "${ANDROID_NDK_HOME:?请先导出 ANDROID_NDK_HOME，例如 \$HOME/Library/Android/sdk/ndk/27.3.13750724}"
@@ -36,7 +36,30 @@ if [ ! -d "$ANKI_DIR/rslib" ]; then
     tar xzf "$tmp/anki.tar.gz" -C "$tmp"
     mv "$tmp/anki-$ANKI_TAG" "$ANKI_DIR"
     rm -rf "$tmp"
+    printf '%s\n' "$ANKI_TAG" > "$ANKI_DIR/.inkdeck-anki-tag"
   fi
+fi
+
+# 复用已有目录时也必须核对上游版本：脚本只保证「目录存在」，不核对就可能把
+# 另一个提交编译出的 .so 当成本次发布产物。
+if [ -d "$ANKI_DIR/.git" ]; then
+  actual_tag="$(git -C "$ANKI_DIR" describe --tags --exact-match 2>/dev/null || true)"
+  if [ "$actual_tag" != "$ANKI_TAG" ]; then
+    echo "错误：rslib/anki 当前提交的标签是 '${actual_tag:-未知}'，期望 '$ANKI_TAG'。" >&2
+    echo "      修复：rm -rf \"$ANKI_DIR\" 后重跑本脚本，或把该目录切到 $ANKI_TAG 提交。" >&2
+    exit 1
+  fi
+elif [ -f "$ANKI_DIR/.inkdeck-anki-tag" ]; then
+  actual_tag="$(cat "$ANKI_DIR/.inkdeck-anki-tag")"
+  if [ "$actual_tag" != "$ANKI_TAG" ]; then
+    echo "错误：rslib/anki 是 $actual_tag 的 tarball 解包目录，期望 '$ANKI_TAG'。" >&2
+    echo "      修复：rm -rf \"$ANKI_DIR\" 后重跑本脚本。" >&2
+    exit 1
+  fi
+else
+  echo "错误：rslib/anki 既不是 git 仓库，也没有版本标记文件，无法确认上游版本。" >&2
+  echo "      修复：rm -rf \"$ANKI_DIR\" 后重跑本脚本。" >&2
+  exit 1
 fi
 
 # 翻译子模块必须真实存在：早期用空目录占位虽然能让构建通过，但产物不含翻译，

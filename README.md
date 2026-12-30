@@ -239,11 +239,10 @@ inkdeck/
 首次构建或改动 rslib / bridge 后，先编译原生库：
 
 ```sh
-./rslib/build-android.sh                             # 默认只编 arm64-v8a
-ABI=arm64-v8a,armeabi-v7a ./rslib/build-android.sh   # 发布包需要两个 ABI
+./rslib/build-android.sh   # 默认编译 arm64-v8a + armeabi-v7a，并同步 descriptor 到 app assets
 ```
 
-脚本会拉取上游 anki 固定 tag、编译 bridge，并把 `librslib_bridge.so` 放到 `app/src/main/jniLibs/`。需要设置 `ANDROID_NDK_HOME`，缺少 NDK 时先按环境文档安装。
+脚本会拉取或复用上游 anki 固定 tag（复用已有 `rslib/anki/` 时会核对实际 tag）、编译 bridge，并把 `librslib_bridge.so` 放到 `app/src/main/jniLibs/`、把 `anki_descriptors.bin` 放到 `app/src/main/assets/`。需要设置 `ANDROID_NDK_HOME`，缺少 NDK 时先按环境文档安装。`.so` 与 descriptor 不入库；缺少它们时 Gradle 的 `verifyNativeArtifacts` 会直接失败，不再产出「能装但打不开集合」的 APK。
 
 ### 构建 Debug APK
 
@@ -285,11 +284,13 @@ Instrumentation 测试需要模拟器或真机：
 [GitHub Actions 流水线](https://github.com/Selwiro/inkdeck/actions/workflows/ci.yml) 在 push / PR 到 `main` 时自动运行：
 
 - Ubuntu + JDK 17 + Android SDK，安装 `platforms;android-37.0` 与 `build-tools;36.0.0`；
+- 安装 NDK 27.3、Rust 1.100、cargo-ndk 4.1.2 与 protoc，运行 `rslib/build-android.sh` 构建两个 ABI 的原生库与 descriptor；
 - 使用 `gradle/actions/setup-gradle` 缓存 Gradle 依赖；
-- 执行 `./gradlew testDebugUnitTest assembleDebug --console=plain --stacktrace`；
-- 上传 debug APK 与单元测试报告（HTML + XML）为 artifact，失败时日志可直接定位到具体任务/用例。
+- 执行 `./gradlew testDebugUnitTest assembleDebug`，再用每次运行临时生成的测试密钥执行 `assembleRelease -Pinkdeck.abiSplits=true`；
+- 解包 APK 校验 `assets/anki_descriptors.bin`、`lib/arm64-v8a/librslib_bridge.so`、`lib/armeabi-v7a/librslib_bridge.so`，并用 `apksigner` 校验 release 签名；
+- 上传 debug APK、release APK 与单元测试报告（HTML + XML）为 artifact，失败时日志可直接定位到具体任务/用例。
 
-流水线不需要任何密钥、不签名发布。注意：CI 的 debug APK 用于构建/测试校验，**不含 rslib 原生库**（`app/src/main/jniLibs/` 由本地 `rslib/build-android.sh` 生成、不入库）；需要可运行 APK 时请本地构建。模拟器 `connectedDebugAndroidTest` 作为可选步骤暂未在 CI 中启用。
+流水线不需要仓库密钥：CI 的签名密钥每次运行时临时生成，仅用于验证签名链路，不是发布密钥。模拟器 `connectedDebugAndroidTest` 仍未在 CI 中启用。
 
 ### 构建 Release APK
 
@@ -316,7 +317,7 @@ Instrumentation 测试需要模拟器或真机：
 | `INKDECK_RELEASE_KEY_ALIAS` | 密钥别名 |
 | `INKDECK_RELEASE_KEY_PASSWORD` | 密钥口令 |
 
-未配置时回退到 debug 签名，保证 `assembleRelease` 随时可验证；发布包必须使用固定的正式密钥。换密钥等于换签名，已安装的旧包需要先卸载。
+未配置完整时任何 release 打包任务会在 `verifyReleaseSigning` 直接失败，**不会回落到 debug 签名**；开发验证请用 debug 包。发布包必须使用固定的正式密钥。换密钥等于换签名，已安装的旧包需要先卸载。
 
 ### 构建镜像
 
