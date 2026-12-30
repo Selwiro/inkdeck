@@ -213,6 +213,7 @@ class MainActivity : ComponentActivity() {
                             }
 
                             Screen.SEARCH -> SearchScreen(
+                                viewModel = viewModel,
                                 repository = app.repository,
                                 audioAutoplay = settings.audioAutoplay,
                                 onOpenSuspended = viewModel::openSuspended,

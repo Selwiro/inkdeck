@@ -3,10 +3,12 @@ package ink.inkdeck.ui
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -25,6 +27,7 @@ import ink.inkdeck.R
 import ink.inkdeck.data.BackupFile
 import ink.inkdeck.data.BackupKind
 import ink.inkdeck.data.BackupStore
+import ink.inkdeck.data.DeckNode
 import ink.inkdeck.data.exportFileName
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -115,7 +118,8 @@ fun BackupScreen(
             )
             2 -> ExportPage(
                 state = state,
-                deckName = deck?.fullName,
+                deck = deck,
+                viewModel = viewModel,
                 running = running,
                 onExportApkg = { apkgLauncher.launch(exportFileName(BackupKind.APKG)) },
                 onExportColpkg = { colpkgLauncher.launch(exportFileName(BackupKind.COLPKG)) },
@@ -287,16 +291,38 @@ private fun AutoBackupPage(
 @Composable
 private fun ExportPage(
     state: BackupUiState,
-    deckName: String?,
+    deck: DeckNode?,
+    viewModel: MainViewModel,
     running: Boolean,
     onExportApkg: () -> Unit,
     onExportColpkg: () -> Unit,
 ) {
+    val scopeDeck = viewModel.exportDeck
+    InkSectionTitle(stringResource(R.string.export_scope_title))
+    Spacer(Modifier.height(inkDp(4.dp)))
+    Row(modifier = Modifier.fillMaxWidth()) {
+        InkChoice(
+            label = stringResource(R.string.export_scope_whole),
+            selected = scopeDeck == null,
+            onClick = { viewModel.chooseExportDeck(null) },
+            modifier = Modifier.weight(1f),
+        )
+        if (deck != null) {
+            Spacer(Modifier.width(8.dp))
+            InkChoice(
+                label = stringResource(R.string.export_scope_deck, deck.leafName),
+                selected = scopeDeck?.id == deck.id,
+                onClick = { viewModel.chooseExportDeck(deck) },
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+    Spacer(Modifier.height(inkDp(8.dp)))
     InkSectionTitle(stringResource(R.string.export_apkg_title))
     Spacer(Modifier.height(inkDp(4.dp)))
     InkText(
-        text = if (deckName != null) {
-            stringResource(R.string.export_apkg_scope_deck, deckName)
+        text = if (scopeDeck != null) {
+            stringResource(R.string.export_apkg_scope_deck, scopeDeck.fullName)
         } else {
             stringResource(R.string.export_apkg_scope_all)
         },

@@ -14,6 +14,8 @@ import ink.inkdeck.data.BackupKind
 import ink.inkdeck.data.BackupSummary
 import ink.inkdeck.data.DeckNode
 import ink.inkdeck.data.ImportResult
+import ink.inkdeck.data.SearchCardRow
+import ink.inkdeck.data.SearchPage
 import ink.inkdeck.data.exportFileName
 import ink.inkdeck.data.isValidColpkg
 import ink.inkdeck.data.pruneBackups
@@ -115,6 +117,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** 暂停卡片页的返回目标（可能从统计页或搜索页进入）。 */
     private var suspendedReturn by mutableStateOf(Screen.STATS)
 
+    /** 搜索页状态放在 ViewModel：转屏/改字号不会丢查询与当前页结果。 */
+    var searchInput by mutableStateOf("")
+    var searchRequestQuery by mutableStateOf<String?>(null)
+    var searchPage by mutableIntStateOf(1)
+    var searchReloadKey by mutableIntStateOf(0)
+    var searchData by mutableStateOf<SearchPage?>(null)
+    var searchLoading by mutableStateOf(false)
+    var searchError by mutableStateOf<String?>(null)
+    var searchSelected by mutableStateOf<SearchCardRow?>(null)
+
+    /** 导出范围；默认整个集合，备份页可显式选择最近学习过的牌组。 */
+    var exportDeck by mutableStateOf<DeckNode?>(null)
+        private set
+
+    fun chooseExportDeck(value: DeckNode?) {
+        exportDeck = value
+    }
+
     var backupState by mutableStateOf<BackupUiState>(BackupUiState.Idle)
         private set
 
@@ -195,6 +215,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         // 备份页可能整库导出（会关闭并重开后端）或导入等其它写操作；离开复习前清空
         // 本地撤销栈，避免回来时与后端 undo 栈顶部不是同一次操作。
         app.reviewSession.clearUndo()
+        exportDeck = null
         screen = Screen.BACKUP
         refreshBackupSummary()
         ensureDailyBackup()
@@ -297,7 +318,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val temp = File(tempDir, name)
             try {
                 val cards = when (kind) {
-                    BackupKind.APKG -> repository.exportApkg(temp.absolutePath, deck?.id)
+                    BackupKind.APKG -> repository.exportApkg(temp.absolutePath, exportDeck?.id)
                     BackupKind.COLPKG -> {
                         repository.exportColpkg(temp.absolutePath)
                         0

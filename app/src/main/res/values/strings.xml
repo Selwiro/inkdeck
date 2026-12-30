@@ -200,8 +200,11 @@
     <string name="backup_auto_failed">Automatic backup failed. Studying is not affected.</string>
     <string name="backup_idle_hint">Exports run in the background; you can go back and keep studying.</string>
     <string name="export_apkg_title">Deck package (.apkg)</string>
-    <string name="export_apkg_scope_deck">Scope: current deck “%1$s” · includes progress and media</string>
-    <string name="export_apkg_scope_all">Scope: whole collection (no current deck) · includes progress and media</string>
+    <string name="export_scope_title">Export scope</string>
+    <string name="export_scope_whole">Whole collection</string>
+    <string name="export_scope_deck">Deck: %1$s</string>
+    <string name="export_apkg_scope_deck">Scope: deck “%1$s” · includes progress and media</string>
+    <string name="export_apkg_scope_all">Scope: whole collection · includes progress and media</string>
     <string name="export_apkg_button">Export .apkg</string>
     <string name="export_colpkg_title">Whole collection (.colpkg)</string>
     <string name="export_colpkg_note">Includes media; for moving devices or importing into desktop Anki.</string>

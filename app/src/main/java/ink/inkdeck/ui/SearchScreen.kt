@@ -17,12 +17,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
@@ -36,9 +31,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ink.inkdeck.R
+import ink.inkdeck.MainViewModel
 import ink.inkdeck.data.AnkiRepository
 import ink.inkdeck.data.SearchCardRow
-import ink.inkdeck.data.SearchPage
 import ink.inkdeck.data.SearchSupport
 import ink.inkdeck.rslib.RslibException
 
@@ -51,6 +46,7 @@ import ink.inkdeck.rslib.RslibException
  */
 @Composable
 fun SearchScreen(
+    viewModel: MainViewModel,
     repository: AnkiRepository,
     audioAutoplay: Boolean,
     onOpenSuspended: () -> Unit,
@@ -68,61 +64,51 @@ fun SearchScreen(
         (base / scale).toInt().coerceAtLeast(3)
     }
 
-    var input by rememberSaveable { mutableStateOf("") }
-    var page by remember { mutableIntStateOf(1) }
-    var request by remember { mutableStateOf<Pair<String, Int>?>(null) }
-    var reloadKey by remember { mutableIntStateOf(0) }
-    var data by remember { mutableStateOf<SearchPage?>(null) }
-    var loading by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var selected by remember { mutableStateOf<SearchCardRow?>(null) }
-
     fun submit() {
-        val query = SearchSupport.normalizeQuery(input)
+        val query = SearchSupport.normalizeQuery(viewModel.searchInput)
         if (query.isEmpty()) {
-            request = null
-            data = null
-            loading = false
-            error = context.getString(R.string.search_need_query)
+            viewModel.searchRequestQuery = null
+            viewModel.searchData = null
+            viewModel.searchLoading = false
+            viewModel.searchError = context.getString(R.string.search_need_query)
             return
         }
-        error = null
-        page = 1
-        request = query to 1
-        reloadKey++
+        viewModel.searchError = null
+        viewModel.searchPage = 1
+        viewModel.searchRequestQuery = query
+        viewModel.searchReloadKey++
     }
 
     fun goToPage(target: Int) {
-        val query = request?.first ?: return
-        page = target
-        request = query to target
+        if (viewModel.searchRequestQuery == null) return
+        viewModel.searchPage = target
     }
 
-    val chosen = selected
+    val chosen = viewModel.searchSelected
     if (chosen != null) {
-        BackHandler { selected = null }
+        BackHandler { viewModel.searchSelected = null }
         CardDetailScreen(
             repository = repository,
             cardId = chosen.cardId,
             deckName = chosen.deckName.ifBlank { stringResource(R.string.search_title) },
             audioAutoplay = audioAutoplay,
-            onBack = { selected = null },
+            onBack = { viewModel.searchSelected = null },
         )
         return
     }
 
-    LaunchedEffect(request?.first, request?.second, reloadKey) {
-        val current = request ?: return@LaunchedEffect
-        loading = true
-        error = null
-        runCatching { repository.searchCards(current.first, current.second, perPage) }
+    LaunchedEffect(viewModel.searchRequestQuery, viewModel.searchPage, viewModel.searchReloadKey, perPage) {
+        val query = viewModel.searchRequestQuery ?: return@LaunchedEffect
+        viewModel.searchLoading = true
+        viewModel.searchError = null
+        runCatching { repository.searchCards(query, viewModel.searchPage, perPage) }
             .onSuccess {
-                data = it
-                page = it.page
+                viewModel.searchData = it
+                viewModel.searchPage = it.page
             }
             .onFailure {
-                data = null
-                error = when {
+                viewModel.searchData = null
+                viewModel.searchError = when {
                     it is RslibException && it.kind == RslibException.Kind.SEARCH_ERROR ->
                         context.getString(R.string.search_invalid, it.message.orEmpty())
 
@@ -132,11 +118,11 @@ fun SearchScreen(
                     )
                 }
             }
-        loading = false
+        viewModel.searchLoading = false
     }
 
-    val pageData = data
-    val submittedQuery = request?.first
+    val pageData = viewModel.searchData
+    val submittedQuery = viewModel.searchRequestQuery
     val showRestoreShortcut = submittedQuery?.let(SearchSupport::isSuspendedQuery) == true
 
     DisposableEffect(pageData?.page, pageData?.pageCount) {
@@ -183,8 +169,8 @@ fun SearchScreen(
         Spacer(Modifier.height(inkDp(12.dp)))
         val ink = LocalInkColors.current.ink
         BasicTextField(
-            value = input,
-            onValueChange = { input = it },
+            value = viewModel.searchInput,
+            onValueChange = { viewModel.searchInput = it },
             singleLine = true,
             textStyle = TextStyle(
                 color = ink,
@@ -200,7 +186,7 @@ fun SearchScreen(
                 .padding(horizontal = inkDp(12.dp), vertical = inkDp(10.dp)),
             decorationBox = { innerTextField ->
                 Box {
-                    if (input.isEmpty()) {
+                    if (viewModel.searchInput.isEmpty()) {
                         InkText(
                             text = stringResource(R.string.search_placeholder),
                             size = 16.sp,
@@ -219,7 +205,7 @@ fun SearchScreen(
             InkOutlineButton(
                 label = stringResource(R.string.search_preset_suspended),
                 onClick = {
-                    input = SearchSupport.PRESET_SUSPENDED
+                    viewModel.searchInput = SearchSupport.PRESET_SUSPENDED
                     submit()
                 },
                 modifier = Modifier.weight(1f),
@@ -229,7 +215,7 @@ fun SearchScreen(
             InkOutlineButton(
                 label = stringResource(R.string.search_preset_leech),
                 onClick = {
-                    input = SearchSupport.PRESET_LEECH
+                    viewModel.searchInput = SearchSupport.PRESET_LEECH
                     submit()
                 },
                 modifier = Modifier.weight(1f),
@@ -245,16 +231,16 @@ fun SearchScreen(
         Spacer(Modifier.height(inkDp(8.dp)))
 
         when {
-            error != null -> {
+            viewModel.searchError != null -> {
                 Spacer(Modifier.height(inkDp(8.dp)))
                 InkText(
-                    text = error.orEmpty(),
+                    text = viewModel.searchError.orEmpty(),
                     size = 18.sp,
                     weight = FontWeight.Medium,
                 )
             }
 
-            loading && pageData == null -> {
+            viewModel.searchLoading && pageData == null -> {
                 Spacer(Modifier.height(inkDp(8.dp)))
                 InkText(text = stringResource(R.string.search_loading), size = 18.sp)
             }
@@ -274,7 +260,7 @@ fun SearchScreen(
 
             else -> {
                 pageData.rows.forEach { row ->
-                    SearchResultRow(row = row, onClick = { selected = row })
+                    SearchResultRow(row = row, onClick = { viewModel.searchSelected = row })
                 }
                 Spacer(Modifier.weight(1f))
                 PagerBar(

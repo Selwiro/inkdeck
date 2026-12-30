@@ -191,8 +191,11 @@
     <string name="backup_auto_failed">自動備份失敗，不影響複習。</string>
     <string name="backup_idle_hint">匯出在背景進行，可以返回繼續複習。</string>
     <string name="export_apkg_title">匯出牌組（.apkg）</string>
-    <string name="export_apkg_scope_deck">範圍：目前牌組「%1$s」· 含學習進度與媒體</string>
-    <string name="export_apkg_scope_all">範圍：整個集合（尚未選擇目前牌組）· 含學習進度與媒體</string>
+    <string name="export_scope_title">匯出範圍</string>
+    <string name="export_scope_whole">整個集合</string>
+    <string name="export_scope_deck">牌組：%1$s</string>
+    <string name="export_apkg_scope_deck">範圍：牌組「%1$s」· 含學習進度與媒體</string>
+    <string name="export_apkg_scope_all">範圍：整個集合 · 含學習進度與媒體</string>
     <string name="export_apkg_button">匯出 .apkg</string>
     <string name="export_colpkg_title">匯出整庫（.colpkg）</string>
     <string name="export_colpkg_note">含媒體；用於換機或回遷桌面 Anki。</string>
