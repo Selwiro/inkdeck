@@ -5,6 +5,16 @@ import androidx.core.content.edit
 import java.time.LocalDate
 
 /**
+ * 一次可撤销的学习操作：评分（[rating] 非空）或暂停/搁置（[rating] 为空）。
+ * 保存操作前的卡片与队列余量，撤销后据此回到该卡答案面并恢复余量显示。
+ */
+data class ReviewUndoEntry(
+    val card: ReviewCard,
+    val counts: ReviewQueue,
+    val rating: Rating?,
+)
+
+/**
  * 复习会话的本地记录：本轮四档计数。
  *
  * 「恢复到哪张卡」不需要存——评分立即写库，后端队列天然接着上次的位置；
@@ -14,6 +24,12 @@ class ReviewSessionStore(context: Context) {
 
     private val prefs = context.applicationContext
         .getSharedPreferences("review_session", Context.MODE_PRIVATE)
+
+    /**
+     * 撤销历史只在内存里：它与 rslib 的 undo 栈同寿命（关闭/重启后端即清空）。
+     * 放在进程级单例里，离开学习页再回来、转屏都还能继续撤销。
+     */
+    private val undoStack = ArrayDeque<ReviewUndoEntry>()
 
     fun summary(): ReviewSummary = ReviewSummary(
         again = prefs.getInt(KEY_AGAIN, 0),
@@ -38,6 +54,7 @@ class ReviewSessionStore(context: Context) {
                 putString(KEY_DECK, deckFullName)
                 putString(KEY_DATE, today)
             }
+            undoStack.clear()
         }
         return summary()
     }
@@ -53,7 +70,29 @@ class ReviewSessionStore(context: Context) {
         return next
     }
 
-    fun clear() = prefs.edit { clear() }
+    /** 撤销一次评分：对应档位计数减一（不小于 0），并落盘。 */
+    fun revertRating(rating: Rating): ReviewSummary {
+        val next = summary().without(rating)
+        save(next)
+        return next
+    }
+
+    fun pushUndo(entry: ReviewUndoEntry) {
+        undoStack.addLast(entry)
+    }
+
+    fun peekUndo(): ReviewUndoEntry? = undoStack.lastOrNull()
+
+    fun popUndo(): ReviewUndoEntry? = undoStack.removeLastOrNull()
+
+    fun canUndo(): Boolean = undoStack.isNotEmpty()
+
+    fun clearUndo() = undoStack.clear()
+
+    fun clear() {
+        prefs.edit { clear() }
+        undoStack.clear()
+    }
 
     private fun save(summary: ReviewSummary) = prefs.edit {
         putInt(KEY_AGAIN, summary.again)

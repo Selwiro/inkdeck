@@ -157,4 +157,73 @@
     <string name="media_missing_image">(missing image: %1$s)</string>
     <string name="media_undecodable_image">(cannot decode: %1$s)</string>
     <string name="media_missing_audio">(missing audio: %1$s)</string>
+
+    <!-- T033 Backup & export -->
+    <string name="settings_more">More</string>
+    <string name="settings_backup">Backup &amp; export</string>
+    <string name="backup_title">Backup &amp; export</string>
+    <string name="backup_section_auto">Daily backup</string>
+    <string name="backup_auto_note">Runs once a day when the app opens; keeps the newest 5.</string>
+    <string name="backup_latest">Latest backup</string>
+    <string name="backup_none">No backup yet</string>
+    <string name="backup_path">Folder: %1$s</string>
+    <string name="backup_keep">Kept %1$d of %2$d backups (oldest are pruned)</string>
+    <string name="backup_now">Back up now</string>
+    <string name="backup_running">Backing up…</string>
+    <string name="backup_done">Backup created: %1$s</string>
+    <string name="backup_auto_failed">Automatic backup failed. Studying is not affected.</string>
+    <string name="backup_idle_hint">Exports run in the background; you can go back and keep studying.</string>
+    <string name="export_apkg_title">Deck package (.apkg)</string>
+    <string name="export_apkg_scope_deck">Scope: current deck “%1$s” · includes progress and media</string>
+    <string name="export_apkg_scope_all">Scope: whole collection (no current deck) · includes progress and media</string>
+    <string name="export_apkg_button">Export .apkg</string>
+    <string name="export_colpkg_title">Whole collection (.colpkg)</string>
+    <string name="export_colpkg_note">Includes media; for moving devices or importing into desktop Anki.</string>
+    <string name="export_colpkg_button">Export .colpkg</string>
+    <string name="export_running_apkg">Exporting .apkg…</string>
+    <string name="export_running_colpkg">Exporting .colpkg…</string>
+    <string name="export_done_apkg">Exported %1$d cards: %2$s</string>
+    <string name="export_done_colpkg">Collection exported: %1$s</string>
+    <string name="export_failed">Export failed: %1$s</string>
+
+    <!-- T034 / T036 Review undo and bury -->
+    <string name="review_undo">Undo</string>
+    <string name="review_bury">Bury</string>
+    <string name="review_bury_siblings">Bury note</string>
+
+    <!-- T035 Suspended cards -->
+    <string name="suspended_title">Suspended cards</string>
+    <string name="suspended_entry">Suspended cards (browse &amp; restore)</string>
+    <string name="suspended_loading">Reading suspended cards…</string>
+    <string name="suspended_read_failed">Could not read suspended cards</string>
+    <string name="suspended_empty_title">No suspended cards</string>
+    <string name="suspended_empty_hint">Cards skipped as empty or suspended by the leech limit will appear here.</string>
+    <string name="suspended_selected">Selected %1$d / %2$d</string>
+    <string name="suspended_restore">Restore selected (%1$d)</string>
+    <string name="suspended_restore_none">Restore selected</string>
+    <string name="suspended_confirm_title">Restore %1$d suspended cards?</string>
+    <string name="suspended_confirm_hint">Restored cards return to the study queue.</string>
+    <string name="suspended_confirm_yes">Restore</string>
+    <string name="suspended_confirm_no">Cancel</string>
+    <string name="suspended_restored">Restored %1$d cards.</string>
+    <string name="suspended_restore_failed">Restore failed: %1$s</string>
+
+    <!-- T037 About & licenses -->
+    <string name="settings_about">About</string>
+    <string name="about_title">About Inkdeck</string>
+    <string name="about_version">Version</string>
+    <string name="about_version_value">%1$s (build %2$d)</string>
+    <string name="about_license_title">License</string>
+    <string name="about_license_body">Inkdeck is free software under GNU AGPL-3.0-or-later. You may redistribute and modify it; the source must stay available under the same license.</string>
+    <string name="about_source_title">Source code</string>
+    <string name="about_release_title">Releases</string>
+    <string name="about_copy">Copy</string>
+    <string name="about_copied">Copied</string>
+    <string name="about_copy_failed">Could not copy</string>
+    <string name="about_deps_title">Runtime third-party components</string>
+    <string name="about_deps_note">Full license texts are kept in the source repository under docs/licenses/.</string>
+    <string name="about_reserved_title">Reserved for 0.2</string>
+    <string name="about_reserved_note">Listed ahead of integration; the font choice and its license will be recorded before shipping.</string>
+    <string name="about_font_license_tbd">To be recorded with the selected font</string>
+    <string name="about_font_component">Bundled open-source fonts</string>
 </resources>

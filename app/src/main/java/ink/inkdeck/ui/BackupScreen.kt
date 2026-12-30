@@ -1,0 +1,249 @@
+package ink.inkdeck.ui
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
+import ink.inkdeck.BackupUiState
+import ink.inkdeck.MainViewModel
+import ink.inkdeck.R
+import ink.inkdeck.data.BackupKind
+import ink.inkdeck.data.BackupStore
+import ink.inkdeck.data.exportFileName
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/**
+ * 备份与导出页（T033）：两页固定展示，音量键/分页条翻页（避免长路径在小屏溢出）。
+ *
+ * 第 1 页「每日自动备份」：最近时间 + 路径 + 保留份数 + 立即备份；
+ * 第 2 页「导出」：当前牌组 .apkg（含调度与媒体）与整库 .colpkg（含媒体）。
+ * 所有任务在 ViewModel 后台协程里串行执行，可返回继续复习，失败只在本页提示。
+ */
+@Composable
+fun BackupScreen(
+    viewModel: MainViewModel,
+    onBack: () -> Unit,
+) {
+    val state = viewModel.backupState
+    val summary = viewModel.backupSummary
+    val deck = viewModel.deck
+    var page by remember { mutableIntStateOf(1) }
+    val timeFormat = remember { SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()) }
+
+    val apkgLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/octet-stream"),
+    ) { uri ->
+        if (uri != null) viewModel.startExport(BackupKind.APKG, uri)
+    }
+    val colpkgLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/octet-stream"),
+    ) { uri ->
+        if (uri != null) viewModel.startExport(BackupKind.COLPKG, uri)
+    }
+
+    DisposableEffect(page) {
+        HardwareKeys.onVolumeDown = {
+            if (page < 2) page = 2
+            true
+        }
+        HardwareKeys.onVolumeUp = {
+            if (page > 1) page = 1
+            true
+        }
+        onDispose {
+            HardwareKeys.onVolumeDown = null
+            HardwareKeys.onVolumeUp = null
+        }
+    }
+
+    val running = state is BackupUiState.BackingUp || state is BackupUiState.Exporting
+
+    InkPageScaffold(
+        title = stringResource(R.string.backup_title),
+        onBack = onBack,
+        bottomBar = {
+            Column {
+                InkDivider()
+                PagerBar(
+                    page = page,
+                    pageCount = 2,
+                    onPrev = { page = 1 },
+                    onNext = { page = 2 },
+                    modifier = Modifier.padding(horizontal = inkDp(20.dp)),
+                )
+                Spacer(Modifier.height(inkDp(4.dp)))
+            }
+        },
+    ) {
+        Spacer(Modifier.height(inkDp(12.dp)))
+        if (page == 1) {
+            AutoBackupPage(
+                state = state,
+                latestTime = summary.latest?.let { timeFormat.format(Date(it.modifiedAt)) },
+                latestPath = summary.latest?.path,
+                kept = summary.files.size.coerceAtMost(BackupStore.MAX_BACKUPS),
+                running = running,
+                onBackupNow = viewModel::backupNow,
+            )
+        } else {
+            ExportPage(
+                state = state,
+                deckName = deck?.fullName,
+                running = running,
+                onExportApkg = { apkgLauncher.launch(exportFileName(BackupKind.APKG)) },
+                onExportColpkg = { colpkgLauncher.launch(exportFileName(BackupKind.COLPKG)) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun AutoBackupPage(
+    state: BackupUiState,
+    latestTime: String?,
+    latestPath: String?,
+    kept: Int,
+    running: Boolean,
+    onBackupNow: () -> Unit,
+) {
+    InkSectionTitle(stringResource(R.string.backup_section_auto))
+    Spacer(Modifier.height(inkDp(4.dp)))
+    InkText(text = stringResource(R.string.backup_auto_note), size = 14.sp)
+    Spacer(Modifier.height(inkDp(8.dp)))
+    if (latestTime == null || latestPath == null) {
+        InkText(
+            text = stringResource(R.string.backup_none),
+            size = 18.sp,
+            weight = FontWeight.Medium,
+        )
+    } else {
+        InkText(text = latestTime, size = 18.sp, weight = FontWeight.Medium)
+        Spacer(Modifier.height(inkDp(2.dp)))
+        InkText(text = stringResource(R.string.backup_path, latestPath), size = 14.sp)
+    }
+    Spacer(Modifier.height(inkDp(4.dp)))
+    InkText(
+        text = stringResource(R.string.backup_keep, kept, BackupStore.MAX_BACKUPS),
+        size = 14.sp,
+    )
+    Spacer(Modifier.height(inkDp(10.dp)))
+    if (state is BackupUiState.BackingUp) {
+        InkText(text = stringResource(R.string.backup_running), size = 18.sp)
+    } else {
+        InkOutlineButton(
+            label = stringResource(R.string.backup_now),
+            onClick = onBackupNow,
+            modifier = Modifier.fillMaxWidth(),
+            textSize = 18.sp,
+            enabled = !running,
+        )
+    }
+    Spacer(Modifier.height(inkDp(12.dp)))
+    when (state) {
+        is BackupUiState.BackupDone -> InkText(
+            text = stringResource(R.string.backup_done, state.name),
+            size = 14.sp,
+        )
+
+        is BackupUiState.Failed -> if (state.autoBackup) {
+            InkText(text = stringResource(R.string.backup_auto_failed), size = 14.sp)
+        } else {
+            InkText(
+                text = stringResource(R.string.export_failed, state.message),
+                size = 14.sp,
+            )
+        }
+
+        else -> InkText(text = stringResource(R.string.backup_idle_hint), size = 14.sp)
+    }
+}
+
+@Composable
+private fun ExportPage(
+    state: BackupUiState,
+    deckName: String?,
+    running: Boolean,
+    onExportApkg: () -> Unit,
+    onExportColpkg: () -> Unit,
+) {
+    InkSectionTitle(stringResource(R.string.export_apkg_title))
+    Spacer(Modifier.height(inkDp(4.dp)))
+    InkText(
+        text = if (deckName != null) {
+            stringResource(R.string.export_apkg_scope_deck, deckName)
+        } else {
+            stringResource(R.string.export_apkg_scope_all)
+        },
+        size = 14.sp,
+    )
+    Spacer(Modifier.height(inkDp(8.dp)))
+    val apkgExporting = (state as? BackupUiState.Exporting)?.kind == BackupKind.APKG
+    if (apkgExporting) {
+        InkText(text = stringResource(R.string.export_running_apkg), size = 18.sp)
+    } else {
+        InkOutlineButton(
+            label = stringResource(R.string.export_apkg_button),
+            onClick = onExportApkg,
+            modifier = Modifier.fillMaxWidth(),
+            textSize = 18.sp,
+            enabled = !running,
+        )
+    }
+
+    Spacer(Modifier.height(inkDp(20.dp)))
+    InkSectionTitle(stringResource(R.string.export_colpkg_title))
+    Spacer(Modifier.height(inkDp(4.dp)))
+    InkText(text = stringResource(R.string.export_colpkg_note), size = 14.sp)
+    Spacer(Modifier.height(inkDp(8.dp)))
+    val colpkgExporting = (state as? BackupUiState.Exporting)?.kind == BackupKind.COLPKG
+    if (colpkgExporting) {
+        InkText(text = stringResource(R.string.export_running_colpkg), size = 18.sp)
+    } else {
+        InkOutlineButton(
+            label = stringResource(R.string.export_colpkg_button),
+            onClick = onExportColpkg,
+            modifier = Modifier.fillMaxWidth(),
+            textSize = 18.sp,
+            enabled = !running,
+        )
+    }
+
+    Spacer(Modifier.height(inkDp(12.dp)))
+    when (state) {
+        is BackupUiState.ExportDone -> InkText(
+            text = if (state.kind == BackupKind.APKG) {
+                stringResource(R.string.export_done_apkg, state.cards, state.name)
+            } else {
+                stringResource(R.string.export_done_colpkg, state.name)
+            },
+            size = 14.sp,
+        )
+
+        is BackupUiState.Failed -> if (state.autoBackup) {
+            InkText(text = stringResource(R.string.backup_auto_failed), size = 14.sp)
+        } else {
+            InkText(
+                text = stringResource(R.string.export_failed, state.message),
+                size = 14.sp,
+            )
+        }
+
+        else -> InkText(text = stringResource(R.string.backup_idle_hint), size = 14.sp)
+    }
+}

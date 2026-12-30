@@ -24,6 +24,8 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.ViewModelProvider
 import ink.inkdeck.data.AppLocale
+import ink.inkdeck.ui.AboutScreen
+import ink.inkdeck.ui.BackupScreen
 import ink.inkdeck.ui.CardDetailScreen
 import ink.inkdeck.ui.CardListScreen
 import ink.inkdeck.ui.DeckListScreen
@@ -37,6 +39,7 @@ import ink.inkdeck.ui.InkTheme
 import ink.inkdeck.ui.ReviewScreen
 import ink.inkdeck.ui.SettingsScreen
 import ink.inkdeck.ui.StatsScreen
+import ink.inkdeck.ui.SuspendedScreen
 import ink.inkdeck.ui.defaultBodySizeSp
 
 class MainActivity : ComponentActivity() {
@@ -153,12 +156,17 @@ class MainActivity : ComponentActivity() {
 
                             Screen.IMPORT -> ImportScreen(viewModel = viewModel)
 
-                            Screen.STATS -> StatsScreen(repository = app.repository)
+                            Screen.STATS -> StatsScreen(
+                                repository = app.repository,
+                                onOpenSuspended = viewModel::openSuspended,
+                            )
 
                             Screen.SETTINGS -> SettingsScreen(
                                 settings = settings,
                                 onLanguageChange = {
                                     // 让后端 Fluent 文案也切到新语言，再重建 Activity。
+                                    // 后端关闭会清空其 undo 栈，本地撤销历史一并失效。
+                                    app.reviewSession.clearUndo()
                                     app.repository.restartBackend()
                                     recreate()
                                 },
@@ -167,8 +175,22 @@ class MainActivity : ComponentActivity() {
                                     // 标准 API：让整棵视图树失效并重绘全部像素（不碰厂商接口）。
                                     rootView.invalidate()
                                 },
+                                onOpenBackup = viewModel::openBackup,
+                                onOpenAbout = viewModel::openAbout,
                                 onBack = null,
                             )
+
+                            Screen.BACKUP -> BackupScreen(
+                                viewModel = viewModel,
+                                onBack = viewModel::back,
+                            )
+
+                            Screen.SUSPENDED -> SuspendedScreen(
+                                repository = app.repository,
+                                onBack = viewModel::back,
+                            )
+
+                            Screen.ABOUT -> AboutScreen(onBack = viewModel::back)
                         }
                     }
 
@@ -204,6 +226,12 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleImportIntent(intent)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // 每日自动备份：今天还没成功过就后台补一次；已有记录时只是刷新展示状态。
+        viewModel.ensureDailyBackup()
     }
 
     /** 接收文件管理器「分享/打开」进来的 .apkg，直接落到导入页并开始复制。 */

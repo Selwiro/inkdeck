@@ -1,6 +1,7 @@
 package ink.inkdeck.ui
 
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -20,13 +21,13 @@ import ink.inkdeck.data.AnkiRepository
 import ink.inkdeck.data.StatsSnapshot
 
 /**
- * 统计页：今日复习 / 到期预测 / 卡片构成，两页静态展示。
+ * 统计页：今日复习 / 到期预测 / 卡片构成 / 暂停卡片入口，三页静态展示。
  *
  * 数据一次取自 `StatsService.Graphs`，本地不做聚合；加载耗时放在副标题，
  * 用于验收「< 200ms 且不阻塞主线程」。没有图表、没有动画。
  */
 @Composable
-fun StatsScreen(repository: AnkiRepository) {
+fun StatsScreen(repository: AnkiRepository, onOpenSuspended: () -> Unit) {
     var stats by remember { mutableStateOf<StatsSnapshot?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var page by remember { mutableIntStateOf(1) }
@@ -41,11 +42,11 @@ fun StatsScreen(repository: AnkiRepository) {
 
     DisposableEffect(page) {
         HardwareKeys.onVolumeDown = {
-            if (page < 2) page = 2
+            if (page < 3) page += 1
             true
         }
         HardwareKeys.onVolumeUp = {
-            if (page > 1) page = 1
+            if (page > 1) page -= 1
             true
         }
         onDispose {
@@ -73,13 +74,17 @@ fun StatsScreen(repository: AnkiRepository) {
 
             else -> {
                 Spacer(Modifier.height(inkDp(16.dp)))
-                if (page == 1) TodayPage(current) else CardsPage(current)
+                when (page) {
+                    1 -> TodayPage(current)
+                    2 -> CardsPage(current)
+                    else -> MorePage(onOpenSuspended)
+                }
                 Spacer(Modifier.weight(1f))
                 PagerBar(
                     page = page,
-                    pageCount = 2,
-                    onPrev = { page = 1 },
-                    onNext = { page = 2 },
+                    pageCount = 3,
+                    onPrev = { page = (page - 1).coerceAtLeast(1) },
+                    onNext = { page = (page + 1).coerceAtMost(3) },
                 )
                 Spacer(Modifier.height(inkDp(8.dp)))
             }
@@ -140,6 +145,19 @@ private fun TodayPage(stats: StatsSnapshot) {
         Spacer(Modifier.height(inkDp(8.dp)))
         InkText(text = stringResource(R.string.stats_no_data), size = 14.sp)
     }
+
+}
+
+@Composable
+private fun MorePage(onOpenSuspended: () -> Unit) {
+    InkSectionTitle(stringResource(R.string.suspended_title))
+    Spacer(Modifier.height(inkDp(8.dp)))
+    InkOutlineButton(
+        label = stringResource(R.string.suspended_entry),
+        onClick = onOpenSuspended,
+        modifier = Modifier.fillMaxWidth(),
+        textSize = 18.sp,
+    )
 }
 
 @Composable

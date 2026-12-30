@@ -71,6 +71,8 @@ private fun decodeMediaName(raw: String): String = runCatching {
 /** 复习队列里的一个条目：渲染结果 + 后端给出的四档调度状态。 */
 data class ReviewCard(
     val cardId: Long,
+    /** 所在笔记 id；搁置同笔记其它卡时按 note_ids 请求后端。 */
+    val noteId: Long,
     val queue: String,
     val questionHtml: String,
     val answerHtml: String,
@@ -125,6 +127,14 @@ data class ReviewSummary(
     val easy: Int,
 ) {
     val total: Int get() = again + hard + good + easy
+
+    /** 撤销一次评分时回退对应档位的计数（不小于 0）。 */
+    fun without(rating: Rating): ReviewSummary = when (rating) {
+        Rating.AGAIN -> copy(again = (again - 1).coerceAtLeast(0))
+        Rating.HARD -> copy(hard = (hard - 1).coerceAtLeast(0))
+        Rating.GOOD -> copy(good = (good - 1).coerceAtLeast(0))
+        Rating.EASY -> copy(easy = (easy - 1).coerceAtLeast(0))
+    }
 }
 
 

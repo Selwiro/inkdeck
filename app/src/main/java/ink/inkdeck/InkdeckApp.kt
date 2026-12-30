@@ -2,6 +2,7 @@ package ink.inkdeck
 
 import android.app.Application
 import ink.inkdeck.data.AnkiRepository
+import ink.inkdeck.data.BackupStore
 import ink.inkdeck.data.ReviewSessionStore
 import ink.inkdeck.data.SettingsStore
 import ink.inkdeck.importing.PackageImporter
@@ -21,4 +22,6 @@ class InkdeckApp : Application() {
     val settings: SettingsStore by lazy { SettingsStore(this) }
 
     val reviewSession: ReviewSessionStore by lazy { ReviewSessionStore(this) }
+
+    val backupStore: BackupStore by lazy { BackupStore(this) }
 }

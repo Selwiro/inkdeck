@@ -22,7 +22,11 @@ The current 0.1.0 build runs without network access, accounts, ads or analytics,
 - **Built for e-ink:** no animation, no ripple, no Spinner; fixed black-on-white; card flips and page changes redraw the whole page, with a manual full refresh to clear ghosting.
 - **Paged, not scrolling:** decks and cards use a fixed number of rows per page, with a pager and volume-key paging; no infinite scroll.
 - **Four ratings:** Again / Hard / Good / Easy, with interval labels supplied by the backend; volume down reveals the answer or rates Good, volume up rates Again.
+- **Undoable study actions:** Undo the last rating, suspend or bury from the answer face (including the round-complete page); the app returns to that card's answer side and rolls back the round summary. Bury the current card or every card of its note; user-buried cards return the next day.
+- **Find suspended cards again:** Cards skipped as empty or auto-suspended by the leech limit can be browsed, paged, selected across pages and restored in a batch after confirmation.
 - **Card media works:** images and audio inside `.apkg` are imported; images scale proportionally and audio gets a 48dp play button.
+- **Export and automatic backup:** Export the current deck as `.apkg` (with study progress and media) or the whole collection as `.colpkg` (with media); a daily automatic backup keeps the newest 5 copies and shows its time and path.
+- **About and licenses:** The About page shows the version, the AGPL-3.0 notice, copyable source/release addresses and the list of runtime third-party components plus licenses reserved for 0.2.
 - **Three UI languages:** English / Simplified Chinese / Traditional Chinese, following the system by default and pinnable in Settings.
 - **Adjustable display:** 18 / 22 / 26sp font sizes, three contrast levels, and an on-demand full refresh.
 
@@ -73,7 +77,7 @@ The stats screen takes one snapshot from rslib's statistics API, does not aggreg
 
 ### Display, language and refresh
 
-Settings apply immediately and persist:
+Settings have two pages (volume keys and the pager switch pages) and apply immediately and persist:
 
 | Setting | Options | Notes |
 |---|---|---|
@@ -83,6 +87,19 @@ Settings apply immediately and persist:
 | Refresh | Refresh screen now | Flashes a solid frame to force a full redraw and clear ghosting |
 
 The UI is fixed black-on-white; invert and colour themes were removed on 2026-11-18. Greys, shadows, gradients and colour blocks smear into noise or grey bands on e-ink, so none are used. Touch targets are at least 48dp and body text at least 18sp.
+
+### Undo, bury and suspended cards
+
+- **Undo:** After a rating, suspend or bury, tap Undo above the rating bar (also available on the round-complete page). `CollectionService.Undo` rolls back scheduling and review records; the UI returns to that card's answer side with the four rating buttons and decrements the matching round-summary count. With no history the control is greyed out and disabled. Rating continues to work after an undo.
+- **Bury:** Bury on the answer face buries only the current card; Bury note uses `note_ids` to bury every card of the note. It uses rslib's `BURY_USER` (not suspend), immediately moves to the next card, leaves this round, returns the next day by rslib rules and can be undone.
+- **Suspended cards:** Stats page 3 opens Suspended cards, listing all `queue=suspended` cards by page (deck name + plain-text first-field preview). Select across pages and restore in a batch with confirmation; restored cards re-enter the study queue, and an empty list shows an empty state.
+
+### Export, automatic backup and About
+
+- **Automatic backup:** Once per day when the app returns to the foreground, `CollectionService.CreateBackup` writes a no-media `.colpkg` into app-private `files/backups/`; only the newest 5 are kept. Backup page 1 shows the latest time, full path and count, with a manual Back up now button.
+- **Deck `.apkg`:** Backup page 2 exports the most recently opened deck (whole collection when none is selected) with study progress, deck config and media, so due dates, intervals and media survive import into desktop Anki.
+- **Whole collection `.colpkg`:** Includes media, for moving devices or importing back into desktop Anki. Exports run in the background, so you can go back and keep studying; failures are only reported on the backup page.
+- **About:** The version comes from `BuildConfig` (currently `0.1.0 (1)`). It lists rslib / Anki (AGPL-3.0-or-later), AndroidX / Compose (Apache-2.0), Protocol Buffers (BSD-3-Clause), Kotlin / Coroutines (Apache-2.0), and reserved 0.2 entries for JLaTeXMath (GPL-2.0-or-later) and bundled open-source fonts. Full texts live in [`docs/licenses/`](docs/licenses/THIRD_PARTY_NOTICES.md).
 
 ### Card rendering and media
 
@@ -125,15 +142,19 @@ See the Developer guide below for building and installing from source.
 | Accounts | 0.1.0 has no account, subscription, ads or analytics; phase 2 will sign in with an AnkiWeb account |
 | `.apkg` import | Copied, verified and parsed on the device; the temporary package is removed after import |
 | Card media | Images and audio are imported with the package and read from local files when rendered |
+| Automatic backup | Once per day when the app returns to the foreground, written under app-private `files/backups/` (a no-media `.colpkg`), keeping only the newest 5 by filename; no upload, no network |
+| Export `.apkg` / `.colpkg` | The user picks the destination through the system file picker (e.g. Download); `.apkg` defaults to the current deck (whole collection when none is selected), both exports include media and `.apkg` also includes study progress; exported files are yours to keep |
+| Undo history | In-memory snapshots for the current process only; cleared on exit/restart and when entering Import, Backup & export or Suspended cards |
 | System backup | `allowBackup=true`; if Android auto backup is enabled on the device, the system may back up app data. That is controlled by system settings, not an upload by the app |
 | Uninstall / clear data | Deletes the app-private directory, including decks and study records |
 
-0.1.0 has no in-app export or backup yet; keep the original `.apkg` before uninstalling or clearing data. Cross-device sync will come with AnkiWeb in phase 2.
+In-app export and automatic backup are available, but automatic backups exclude media and live in app-private storage, so uninstalling or clearing data removes them. For long-term storage or moving devices, export from the Backup page and keep the file outside the app.
 
 ## Known limitations
 
 - **Local phase 1 only:** no card creation or editing, no `.colpkg` library import; AnkiWeb sync is phase 2.
-- **No export or backup:** study records and decks cannot be exported; recovery relies on the original `.apkg` and the future sync feature.
+- **Automatic backup needs the app open:** It runs once when the app returns to the foreground; there is no background scheduler. Automatic backups exclude media, live in app-private storage and keep only the newest 5, so uninstalling loses them. To keep media too, manually export the whole collection as `.colpkg` (`.apkg` covers only the current deck).
+- **Undo is session-scoped:** Undo history only covers the current process, deck and day; after a restart earlier actions cannot be undone, and opening Import, Backup & export or Suspended cards clears the history.
 - **Rendering is a subset:** complex template CSS (flex/grid, floats, background colours, pseudo-element layout, `@media`) will not match the original exactly.
 - **Limited device coverage:** on-device acceptance was done on one Moaan InkPad X (Android 8.1, armeabi-v7a); other e-ink models and OS versions have not been checked one by one.
 - **Ghosting is not quantified:** users confirmed that a full refresh clears ghosting, but long paging sessions, multiple devices and contrast levels have not been measured.
@@ -147,7 +168,7 @@ The project is at **0.1.x** and will proceed in this order:
 - **0.1.x:** on-device fixes, layout and display details, test coverage.
 - **1.0.0:** first stable release, freezing the phase-1 local feature set.
 - **Phase 2:** AnkiWeb integration (sign-in, upload / download, conflict handling).
-- **Later:** evaluate card editing and export / backup from user feedback; the jailbroken Kindle build is a separate deliverable sharing the same rslib core.
+- **Later:** evaluate card editing and other requests from user feedback; the jailbroken Kindle build is a separate deliverable sharing the same rslib core.
 - Versions follow Semantic Versioning (SemVer).
 
 ## Developer guide
@@ -244,7 +265,7 @@ adb shell am start -n ink.inkdeck/.MainActivity
 ./gradlew :app:testDebugUnitTest
 ```
 
-The project currently has **24 JVM unit tests** (HTML/CSS subset, first-field preview, width classes and more).
+The project currently has **35 JVM unit tests** (HTML/CSS subset, first-field preview, width classes, backup retention and filenames, round-summary rollback, suspended-card mapping, third-party license list and more).
 
 Instrumentation tests need an emulator or device:
 
@@ -252,7 +273,7 @@ Instrumentation tests need an emulator or device:
 ./gradlew :app:connectedDebugAndroidTest
 ```
 
-There are **20 instrumentation tests** (rslib runtime channel, import, paged browsing, review, statistics, nested-deck search).
+There are **27 instrumentation tests** (rslib runtime channel, import, paged browsing, review, statistics, nested-deck search, plus export/automatic-backup policy, undo, suspended-card restore and bury).
 
 ### Building a release APK
 

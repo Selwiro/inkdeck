@@ -34,6 +34,8 @@ import ink.inkdeck.data.ReviewCard
 import ink.inkdeck.data.ReviewQueue
 import ink.inkdeck.data.ReviewSessionStore
 import ink.inkdeck.data.ReviewSummary
+import ink.inkdeck.data.ReviewUndoEntry
+import ink.inkdeck.rslib.RslibException
 import ink.inkdeck.ui.html.HtmlContent
 import kotlinx.coroutines.launch
 
@@ -68,6 +70,7 @@ fun ReviewScreen(
     var shownAt by remember { mutableStateOf(System.currentTimeMillis()) }
     // 评分/暂停提交期间锁住输入：后端调用完成前再点一次会重复提交同一张卡。
     var submitting by remember { mutableStateOf(false) }
+    var canUndo by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     suspend fun loadNext() {
@@ -91,6 +94,7 @@ fun ReviewScreen(
     // 换牌组时清零本轮计数；同一牌组再次进入则保留本轮累计。
     LaunchedEffect(deck.id) {
         summary = sessionStore.begin(deck.fullName)
+        canUndo = sessionStore.canUndo()
         loadNext()
     }
 
@@ -103,6 +107,8 @@ fun ReviewScreen(
         scope.launch {
             runCatching { repository.answerCard(current.card, rating, elapsed) }
                 .onSuccess {
+                    sessionStore.pushUndo(ReviewUndoEntry(current.card, current.counts, rating))
+                    canUndo = true
                     summary = sessionStore.record(rating)
                     loadNext()
                 }
@@ -121,8 +127,65 @@ fun ReviewScreen(
         submitting = true
         scope.launch {
             runCatching { repository.suspendCard(current.card.cardId) }
-                .onSuccess { loadNext() }
+                .onSuccess {
+                    sessionStore.pushUndo(ReviewUndoEntry(current.card, current.counts, rating = null))
+                    canUndo = true
+                    loadNext()
+                }
                 .onFailure {
+                    submitting = false
+                    state = ReviewUiState.Failed(it.message ?: it::class.simpleName.orEmpty())
+                }
+        }
+    }
+
+    /**
+     * 搁置：BURY_USER（不是 suspend）。搁置成功后立即取下一张，本轮队列不再出现；
+     * 与评分共用同一个撤销栈，撤销时后端 Undo 会把卡片放回原队列并回到该卡答案面。
+     */
+    fun bury(current: ReviewUiState.Showing, siblings: Boolean) {
+        if (submitting) return
+        submitting = true
+        scope.launch {
+            runCatching {
+                repository.buryCard(current.card.cardId, current.card.noteId, siblings)
+            }
+                .onSuccess {
+                    sessionStore.pushUndo(ReviewUndoEntry(current.card, current.counts, rating = null))
+                    canUndo = true
+                    loadNext()
+                }
+                .onFailure {
+                    submitting = false
+                    state = ReviewUiState.Failed(it.message ?: it::class.simpleName.orEmpty())
+                }
+        }
+    }
+
+    /**
+     * 撤销上一次评分/暂停/搁置：先让后端回退（不会产生重复复习记录），
+     * 再用本地快照回到那张卡的答案面并恢复四档按钮；评分类操作同步回退小结计数。
+     */
+    fun undo() {
+        if (submitting) return
+        val entry = sessionStore.peekUndo() ?: return
+        submitting = true
+        scope.launch {
+            runCatching { repository.undo() }
+                .onSuccess {
+                    sessionStore.popUndo()
+                    canUndo = sessionStore.canUndo()
+                    entry.rating?.let { summary = sessionStore.revertRating(it) }
+                    shownAt = System.currentTimeMillis()
+                    submitting = false
+                    state = ReviewUiState.Showing(entry.card, entry.counts, answerShown = true)
+                }
+                .onFailure {
+                    // 后端 undo 栈已被清空（例如重启过后端）：本地历史同步失效。
+                    if (it is RslibException && it.kind == RslibException.Kind.UNDO_EMPTY) {
+                        sessionStore.clearUndo()
+                        canUndo = false
+                    }
                     submitting = false
                     state = ReviewUiState.Failed(it.message ?: it::class.simpleName.orEmpty())
                 }
@@ -179,10 +242,29 @@ fun ReviewScreen(
             )
         },
         bottomBar = {
-            val hasAction = current is ReviewUiState.Showing ||
-                (current is ReviewUiState.Finished && current.summary.total > 0) ||
+            val showing = current as? ReviewUiState.Showing
+            val finishedWithSummary =
+                current is ReviewUiState.Finished && current.summary.total > 0
+            val hasAction = showing != null || finishedWithSummary ||
                 current is ReviewUiState.Failed
+            // 本轮最后一张评完后会进入 Finished：此时仍要保留撤销入口，
+            // 否则刚评完的最后一次操作无法撤回（验收「连续撤销直到无历史」）。
+            val showAux = (showing != null && (showing.answerShown || canUndo)) ||
+                (finishedWithSummary && canUndo)
             Column {
+                // 操作区（撤销 / 搁置）：不占四档评分主位，放在评分条上方。
+                if (showAux) {
+                    InkDivider()
+                    ReviewAuxRow(
+                        answerShown = showing?.answerShown == true,
+                        canBury = showing != null && !showing.card.broken,
+                        canUndo = canUndo,
+                        busy = submitting,
+                        onUndo = ::undo,
+                        onBury = { showing?.let { bury(it, siblings = false) } },
+                        onBurySiblings = { showing?.let { bury(it, siblings = true) } },
+                    )
+                }
                 // 只有业务操作存在时才画这一条顶部分隔线；评分条本身不再画外框。
                 if (hasAction) InkDivider()
                 when (current) {
@@ -283,6 +365,52 @@ fun ReviewScreen(
             is ReviewUiState.Failed -> InkText(
                 text = stringResource(R.string.review_failed, current.message),
                 size = 18.sp,
+            )
+        }
+    }
+}
+
+/** 撤销/搁置辅助操作条：48dp 高、等宽分布；无历史时撤销入口置灰且不可点。 */
+@Composable
+private fun ReviewAuxRow(
+    answerShown: Boolean,
+    canBury: Boolean,
+    canUndo: Boolean,
+    busy: Boolean,
+    onUndo: () -> Unit,
+    onBury: () -> Unit,
+    onBurySiblings: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(inkDp(48.dp)),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        InkTouchText(
+            label = stringResource(R.string.review_undo),
+            onClick = onUndo,
+            modifier = Modifier.weight(1f),
+            textSize = 16.sp,
+            enabled = canUndo && !busy,
+            horizontalPadding = 4.dp,
+        )
+        if (answerShown && canBury) {
+            InkTouchText(
+                label = stringResource(R.string.review_bury),
+                onClick = onBury,
+                modifier = Modifier.weight(1f),
+                textSize = 16.sp,
+                enabled = !busy,
+                horizontalPadding = 4.dp,
+            )
+            InkTouchText(
+                label = stringResource(R.string.review_bury_siblings),
+                onClick = onBurySiblings,
+                modifier = Modifier.weight(1f),
+                textSize = 16.sp,
+                enabled = !busy,
+                horizontalPadding = 4.dp,
             )
         }
     }

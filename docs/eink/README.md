@@ -34,6 +34,9 @@
 | 字号下限 18sp、无动画组件 | `ui/InkComponents.kt`、`ui/InkLayout.kt` |
 | 默认字号按屏宽分档 | `ui/InkWidthClass.kt`、`data/SettingsStore.kt`、`MainActivity.onCreate` |
 | 统一顶栏、底部导航、列表/指标 | `ui/InkLayout.kt`（见 [layout.md](layout.md)） |
+| 导出与自动备份 | `ui/BackupScreen.kt`、`data/BackupStore.kt`、`MainViewModel`，见 [backup.md](backup.md) |
+| 复习撤销 / 搁置 | `ui/ReviewScreen.kt`、`data/ReviewSessionStore.kt`，见 [review-actions.md](review-actions.md) |
+| 暂停卡片 / 关于 / 设置与统计分页 | `ui/SuspendedScreen.kt`、`ui/AboutScreen.kt`、`ui/SettingsScreen.kt`、`ui/StatsScreen.kt`，见 [library-pages.md](library-pages.md) |
 
 ## 尺寸基线
 
@@ -57,3 +60,4 @@
 |---|---|---|---|---|---|---|
 | 2026-11-18 | AVD milenote（API 34） | debug + release | 全应用重排（顶栏/底部导航/列表分隔线/统计指标） | 模拟器看不出 | 模拟器看不出 | 18sp 与 26sp 下各页无裁切；真机观感待 T010 |
 | 2026-11-18 | AVD milenote（API 34） | debug | 默认字号按屏宽分档（T027） | 模拟器看不出 | 模拟器看不出 | 360/720/906/1280dp → 18/22/26/26sp；用户手选的字号跨重启、跨宽度保持 |
+| 2026-12-30 | AVD milenote（API 34） | debug | T033–T037 新页面（备份/暂停卡片/关于/设置与统计分页） | 模拟器看不出 | 模拟器看不出 | 18/22/26sp 逐页无裁切；备份页、设置、统计改为 2/2/3 页固定分页；学习页撤销/搁置在评分条上方 48dp 行内，26sp 不裁切 |

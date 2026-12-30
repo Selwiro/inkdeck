@@ -75,6 +75,19 @@ class AnkiBackend(
         runCatching { callEmpty("CollectionService", "CloseCollection") }
     }
 
+    /**
+     * 强制重新打开集合。
+     *
+     * 上游 `BackendImportExportService.ExportCollectionPackage`（整库 .colpkg 导出）会
+     * 把集合从后端取走并关闭（consume），调用返回后后端里已经没有打开的集合，但本类
+     * 不知道。调用方必须在导出后调用本方法：丢掉缓存的「已打开」标志，重新
+     * OpenCollection；否则下一次复习/导出会报 INVALID_INPUT: CollectionNotOpen。
+     */
+    fun reopenCollection() {
+        collectionOpen = false
+        openCollection()
+    }
+
     /** 原始调用：返回响应字节。失败时抛 [RslibException]。 */
     fun callBytes(service: String, method: String, args: ByteArray): ByteArray {
         if (handle == 0L) throw RslibException("后端尚未打开")

@@ -7,6 +7,7 @@ import ink.inkdeck.rslib.AnkiBackend
 import ink.inkdeck.rslib.Proto
 import ink.inkdeck.rslib.addNum
 import ink.inkdeck.rslib.bool
+import ink.inkdeck.rslib.putBool
 import ink.inkdeck.rslib.enumName
 import ink.inkdeck.rslib.int
 import ink.inkdeck.rslib.num
@@ -235,6 +236,7 @@ class AnkiRepository(
             val rendered = renderCardInBackend(cardId)
             ReviewCard(
                 cardId = cardId,
+                noteId = card.num("note_id"),
                 queue = queued.enumName("queue"),
                 questionHtml = rendered.questionHtml,
                 answerHtml = rendered.answerHtml,
@@ -398,6 +400,161 @@ class AnkiRepository(
             .putEnum("mode", "SUSPEND")
             .build()
         call("SchedulerService", "BuryOrSuspendCards", request)
+        Unit
+    }
+
+    // ---- T033 导出与自动备份 ----
+
+    /**
+     * 导出 .apkg。 [deckId] 为 null 时导出整个集合；否则只导出该牌组。
+     * 固定带上学习进度（with_scheduling）、牌组配置与媒体，桌面导入后到期/间隔与媒体都在。
+     * 返回包里的卡片数（后端 `generic.UInt32`）。
+     */
+    suspend fun exportApkg(outPath: String, deckId: Long?): Int = withBackend {
+        val options = Proto.builder("anki.import_export.ExportAnkiPackageOptions")
+            .putBool("with_scheduling", true)
+            .putBool("with_deck_configs", true)
+            .putBool("with_media", true)
+            .putBool("legacy", false)
+            .build()
+        val limit = Proto.builder("anki.import_export.ExportLimit")
+        if (deckId == null) {
+            limit.putMsg("whole_collection", Proto.builder("anki.generic.Empty").build())
+        } else {
+            limit.putNum("deck_id", deckId)
+        }
+        val request = Proto.builder("anki.import_export.ExportAnkiPackageRequest")
+            .putStr("out_path", outPath)
+            .putMsg("options", options)
+            .putMsg("limit", limit.build())
+            .build()
+        callDecoding(
+            "ImportExportService",
+            "ExportAnkiPackage",
+            request,
+            "anki.generic.UInt32",
+        ).num("val").toInt()
+    }
+
+    /**
+     * 导出整库 .colpkg（含媒体），用于换机或回迁桌面 Anki。
+     * 注意：上游会在导出期间重建调度器状态，界面应放在后台线程并允许离开页面。
+     */
+    suspend fun exportColpkg(outPath: String, includeMedia: Boolean = true) = withBackend {
+        val request = Proto.builder("anki.import_export.ExportCollectionPackageRequest")
+            .putStr("out_path", outPath)
+            .putBool("include_media", includeMedia)
+            .putBool("legacy", false)
+            .build()
+        try {
+            call("ImportExportService", "ExportCollectionPackage", request)
+        } finally {
+            // 上游导出会取走并关闭集合；无论成功失败都要把集合重新打开，保证之后能继续复习。
+            reopenCollection()
+        }
+        Unit
+    }
+
+    /**
+     * 调 CollectionService.CreateBackup 生成一份无媒体备份（.colpkg）。
+     * [force] 忽略间隔立即生成；等待写盘完成后返回是否真的生成（false = 后端判定跳过）。
+     */
+    suspend fun createBackup(backupFolder: String, force: Boolean = true): Boolean = withBackend {
+        val request = Proto.builder("anki.collection.CreateBackupRequest")
+            .putStr("backup_folder", backupFolder)
+            .putBool("force", force)
+            .putBool("wait_for_completion", true)
+            .build()
+        callDecoding(
+            "CollectionService",
+            "CreateBackup",
+            request,
+            "anki.generic.Bool",
+        ).bool("val")
+    }
+
+    // ---- T034 撤销 / T036 搁置 ----
+
+    /** 撤销后端最近一次可撤销操作（评分/暂停/搁置）；无历史时后端抛 UNDO_EMPTY。 */
+    suspend fun undo() = withBackend {
+        call("CollectionService", "Undo", Proto.builder("anki.generic.Empty").build())
+        Unit
+    }
+
+    /** 后端当前是否有可撤销操作（用于校正本地历史）。 */
+    suspend fun hasUndoHistory(): Boolean = withBackend {
+        callDecoding(
+            "CollectionService",
+            "GetUndoStatus",
+            Proto.builder("anki.generic.Empty").build(),
+            "anki.collection.UndoStatus",
+        ).str("undo").isNotEmpty()
+    }
+
+    /**
+     * 搁置（BURY_USER，按 rslib 规则次日恢复，与暂停 SUSPEND 不同）。
+     * [burySiblings] 为 true 时传 note_ids：后端会取出该笔记的全部卡片一起搁置
+     * （rslib 在 card_ids 非空时忽略 note_ids，所以两种模式分开传）。
+     */
+    suspend fun buryCard(cardId: Long, noteId: Long, burySiblings: Boolean): Boolean = withBackend {
+        val request = Proto.builder("anki.scheduler.BuryOrSuspendCardsRequest")
+            .putEnum("mode", "BURY_USER")
+        if (burySiblings) {
+            request.addNum("note_ids", noteId)
+        } else {
+            request.addNum("card_ids", cardId)
+        }
+        callDecoding(
+            "SchedulerService",
+            "BuryOrSuspendCards",
+            request.build(),
+            "anki.collection.OpChangesWithCount",
+        ).num("count") > 0
+    }
+
+    // ---- T035 暂停卡片浏览与恢复 ----
+
+    /** 暂停卡片（queue=SUSPENDED）的一页；牌组名与首字段预览都在后端线程取好。 */
+    suspend fun suspendedCards(page: Int, pageSize: Int): SuspendedPage = withBackend {
+        val ids = callDecoding(
+            "SearchService",
+            "SearchCards",
+            Proto.builder("anki.search.SearchRequest")
+                .putStr("search", SuspendedCards.SEARCH)
+                .build(),
+            "anki.search.SearchResponse",
+        ).nums("ids")
+        val deckNames = deckTreeInBackend().flatten().associate { it.id to it.fullName }
+        val raw = ids.map { cardId ->
+            val card = callDecoding(
+                "CardsService",
+                "GetCard",
+                Proto.builder("anki.cards.CardId").putNum("cid", cardId).build(),
+                "anki.cards.Card",
+            )
+            val noteId = card.num("note_id")
+            val note = callDecoding(
+                "NotesService",
+                "GetNote",
+                Proto.builder("anki.notes.NoteId").putNum("nid", noteId).build(),
+                "anki.notes.Note",
+            )
+            SuspendedRawCard(
+                cardId = cardId,
+                noteId = noteId,
+                deckId = card.num("deck_id"),
+                firstFieldHtml = note.strs("fields").firstOrNull().orEmpty(),
+            )
+        }
+        SuspendedCards.paginate(SuspendedCards.toRows(raw, deckNames), page, pageSize)
+    }
+
+    /** 批量恢复暂停卡片（SchedulerService.RestoreBuriedAndSuspendedCards）。 */
+    suspend fun restoreSuspendedCards(cardIds: List<Long>) = withBackend {
+        if (cardIds.isEmpty()) return@withBackend
+        val request = Proto.builder("anki.cards.CardIds")
+        cardIds.forEach { request.addNum("cids", it) }
+        call("SchedulerService", "RestoreBuriedAndSuspendedCards", request.build())
         Unit
     }
 

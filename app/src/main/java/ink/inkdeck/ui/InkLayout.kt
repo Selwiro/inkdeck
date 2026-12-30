@@ -222,17 +222,25 @@ fun InkOutlineButton(
     modifier: Modifier = Modifier,
     textSize: TextUnit = 18.sp,
     maxLines: Int = 1,
+    enabled: Boolean = true,
 ) {
     val ink = LocalInkColors.current.ink
+    val borderColor = if (enabled) ink else DISABLED_INK
     Box(
         modifier = modifier
             .defaultMinSize(minHeight = inkDp(48.dp))
-            .border(width = maxOf(1f, LocalInkScale.current).dp, color = ink)
-            .clickableWithoutRipple(onClick)
+            .border(width = maxOf(1f, LocalInkScale.current).dp, color = borderColor)
+            .then(if (enabled) Modifier.clickableWithoutRipple(onClick) else Modifier)
             .padding(horizontal = inkDp(14.dp), vertical = inkDp(10.dp)),
         contentAlignment = Alignment.Center,
     ) {
-        InkText(text = label, size = textSize, weight = FontWeight.Medium, maxLines = maxLines)
+        InkText(
+            text = label,
+            size = textSize,
+            weight = FontWeight.Medium,
+            color = if (enabled) null else DISABLED_INK,
+            maxLines = maxLines,
+        )
     }
 }
 
@@ -244,22 +252,29 @@ fun InkTouchText(
     modifier: Modifier = Modifier,
     textSize: TextUnit = 16.sp,
     selected: Boolean = false,
+    enabled: Boolean = true,
+    /** 横向内边距；三列辅助操作条等窄格用更小的值避免大字号下文字被裁。 */
+    horizontalPadding: Dp = 10.dp,
 ) {
     Box(
         modifier = modifier
             .defaultMinSize(minHeight = inkDp(InkDims.touchMinHeight))
-            .clickableWithoutRipple(onClick)
-            .padding(horizontal = inkDp(10.dp), vertical = inkDp(10.dp)),
+            .then(if (enabled) Modifier.clickableWithoutRipple(onClick) else Modifier)
+            .padding(horizontal = inkDp(horizontalPadding), vertical = inkDp(10.dp)),
         contentAlignment = Alignment.Center,
     ) {
         InkText(
             text = label,
             size = textSize,
             weight = FontWeight.Normal,
+            color = if (enabled) null else DISABLED_INK,
             maxLines = 1,
         )
     }
 }
+
+/** 禁用态墨色：只用在这一种「置灰」语义上（对比度档位色板仍只作用于可用文字）。 */
+val DISABLED_INK = Color(0xFF999999)
 
 /**
  * 底部贴边操作：无外框、左右贴边、底部贴底，只有外层的一条顶部分隔线。

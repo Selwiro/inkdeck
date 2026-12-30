@@ -91,6 +91,8 @@ android {
 
     buildFeatures {
         compose = true
+        // 关于页读取 BuildConfig.VERSION_NAME / VERSION_CODE，保证与当前构建一致。
+        buildConfig = true
     }
 
 }

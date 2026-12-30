@@ -10,18 +10,28 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import ink.inkdeck.R
 import ink.inkdeck.data.AppLocale
+import ink.inkdeck.data.BackupKind
+import ink.inkdeck.data.BackupSummary
 import ink.inkdeck.data.DeckNode
 import ink.inkdeck.data.ImportResult
+import ink.inkdeck.data.exportFileName
+import ink.inkdeck.data.pruneBackups
 import ink.inkdeck.importing.ImportFailure
 import ink.inkdeck.importing.StagedPackage
 import ink.inkdeck.rslib.RslibException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 
 /** 顶层页面。放在 ViewModel 里，转屏/改字号等配置变更不会把用户踢回首页。 */
-enum class Screen { DECKS, CARDS, CARD, REVIEW, IMPORT, STATS, SETTINGS }
+enum class Screen {
+    DECKS, CARDS, CARD, REVIEW, IMPORT, STATS, SETTINGS,
+    BACKUP, SUSPENDED, ABOUT,
+}
 
 /** 导入页状态。 */
 sealed interface ImportUiState {
@@ -31,6 +41,16 @@ sealed interface ImportUiState {
     data class Importing(val stage: String, val seconds: Int) : ImportUiState
     data class Done(val result: ImportResult, val cards: Int) : ImportUiState
     data class Failed(val message: String) : ImportUiState
+}
+
+/** 备份页状态：自动/手动备份与两种导出共用一条后台串行通道。 */
+sealed interface BackupUiState {
+    data object Idle : BackupUiState
+    data object BackingUp : BackupUiState
+    data class BackupDone(val name: String) : BackupUiState
+    data class Exporting(val kind: BackupKind) : BackupUiState
+    data class ExportDone(val kind: BackupKind, val name: String, val cards: Int) : BackupUiState
+    data class Failed(val message: String, val autoBackup: Boolean = false) : BackupUiState
 }
 
 /**
@@ -70,6 +90,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private var importJob: Job? = null
 
+    var backupState by mutableStateOf<BackupUiState>(BackupUiState.Idle)
+        private set
+
+    var backupSummary by mutableStateOf(BackupSummary(emptyList(), null))
+        private set
+
+    private var backupJob: Job? = null
+    private var exportJob: Job? = null
+
     val importBusy: Boolean
         get() = importState is ImportUiState.Copying || importState is ImportUiState.Importing
 
@@ -98,6 +127,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             Screen.CARDS -> Screen.REVIEW
             Screen.REVIEW -> Screen.DECKS
             Screen.SETTINGS -> Screen.DECKS
+            Screen.BACKUP -> Screen.SETTINGS
+            Screen.ABOUT -> Screen.SETTINGS
+            Screen.SUSPENDED -> Screen.STATS
             // 导入/复制进行中不允许用返回键离开。
             Screen.IMPORT -> if (importBusy) screen else Screen.DECKS
             Screen.STATS -> Screen.DECKS
@@ -117,7 +149,141 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         screen = Screen.SETTINGS
     }
 
+    fun openBackup() {
+        // 备份页可能整库导出（会关闭并重开后端）或导入等其它写操作；离开复习前清空
+        // 本地撤销栈，避免回来时与后端 undo 栈顶部不是同一次操作。
+        app.reviewSession.clearUndo()
+        screen = Screen.BACKUP
+        refreshBackupSummary()
+        ensureDailyBackup()
+    }
+
+    fun openSuspended() {
+        // 暂停卡片页会调用 Restore… 写操作，同样清空本地撤销历史。
+        app.reviewSession.clearUndo()
+        screen = Screen.SUSPENDED
+    }
+
+    fun openAbout() {
+        screen = Screen.ABOUT
+    }
+
+    fun refreshBackupSummary() {
+        backupSummary = app.backupStore.summary()
+    }
+
+    /**
+     * 每日自动备份：App 每次启动/回到前台调用。今天已成功过就直接跳过；
+     * 失败不记成功日期，下次回前台重试，且永远不阻塞复习（后台协程）。
+     */
+    fun ensureDailyBackup() {
+        if (!app.backupStore.dueToday()) {
+            refreshBackupSummary()
+            return
+        }
+        if (backupJob?.isActive == true || exportJob?.isActive == true) return
+        backupJob = viewModelScope.launch {
+            backupState = BackupUiState.BackingUp
+            val store = app.backupStore
+            try {
+                val ok = withContext(Dispatchers.IO) {
+                    store.backupDir.mkdirs()
+                    repository.createBackup(store.backupDir.absolutePath, force = true).also {
+                        pruneBackups(store.backupDir)
+                    }
+                }
+                if (ok) store.markSuccess()
+                refreshBackupSummary()
+                backupState = if (ok) {
+                    BackupUiState.BackupDone(store.summary().latest?.name.orEmpty())
+                } else {
+                    BackupUiState.Failed("backend skipped backup", autoBackup = true)
+                }
+            } catch (cancelled: CancellationException) {
+                backupState = BackupUiState.Idle
+                throw cancelled
+            } catch (error: Exception) {
+                refreshBackupSummary()
+                backupState = BackupUiState.Failed(
+                    error.message ?: error::class.simpleName.orEmpty(),
+                    autoBackup = true,
+                )
+            }
+        }
+    }
+
+    /** 手动立即备份（同样保留最近 5 份）。 */
+    fun backupNow() {
+        if (backupJob?.isActive == true || exportJob?.isActive == true) return
+        backupJob = viewModelScope.launch {
+            backupState = BackupUiState.BackingUp
+            val store = app.backupStore
+            try {
+                val ok = withContext(Dispatchers.IO) {
+                    store.backupDir.mkdirs()
+                    repository.createBackup(store.backupDir.absolutePath, force = true).also {
+                        pruneBackups(store.backupDir)
+                    }
+                }
+                refreshBackupSummary()
+                backupState = if (ok) {
+                    store.markSuccess()
+                    BackupUiState.BackupDone(store.summary().latest?.name.orEmpty())
+                } else {
+                    BackupUiState.Failed("backend skipped backup")
+                }
+            } catch (cancelled: CancellationException) {
+                backupState = BackupUiState.Idle
+                throw cancelled
+            } catch (error: Exception) {
+                backupState = BackupUiState.Failed(error.message ?: error::class.simpleName.orEmpty())
+            }
+        }
+    }
+
+    /**
+     * 导出到用户通过 SAF 选定的 uri。先导出到私有 cache 临时文件，再整文件拷贝；
+     * 后端调用与文件拷贝都不在主线程。用户可离开备份页去复习，Job 在 ViewModel 上继续。
+     */
+    fun startExport(kind: BackupKind, uri: Uri) {
+        if (exportJob?.isActive == true || backupJob?.isActive == true) return
+        exportJob = viewModelScope.launch {
+            backupState = BackupUiState.Exporting(kind)
+            val name = exportFileName(kind)
+            val tempDir = File(app.cacheDir, "exports").apply { mkdirs() }
+            val temp = File(tempDir, name)
+            try {
+                val cards = when (kind) {
+                    BackupKind.APKG -> repository.exportApkg(temp.absolutePath, deck?.id)
+                    BackupKind.COLPKG -> {
+                        repository.exportColpkg(temp.absolutePath)
+                        0
+                    }
+                }
+                withContext(Dispatchers.IO) {
+                    val output = runCatching {
+                        app.contentResolver.openOutputStream(uri, "wt")
+                    }.getOrNull() ?: app.contentResolver.openOutputStream(uri)
+                        ?: error("cannot open output")
+                    output.use { target ->
+                        temp.inputStream().use { source -> source.copyTo(target) }
+                    }
+                }
+                backupState = BackupUiState.ExportDone(kind, name, cards)
+            } catch (cancelled: CancellationException) {
+                backupState = BackupUiState.Idle
+                throw cancelled
+            } catch (error: Exception) {
+                backupState = BackupUiState.Failed(error.message ?: error::class.simpleName.orEmpty())
+            } finally {
+                temp.delete()
+            }
+        }
+    }
+
     fun openImport(uri: Uri? = null) {
+        // 导入是写操作（可能改变后端 undo 栈），清空本地撤销历史。
+        app.reviewSession.clearUndo()
         if (uri != null) pendingImportUri = uri
         screen = Screen.IMPORT
     }
