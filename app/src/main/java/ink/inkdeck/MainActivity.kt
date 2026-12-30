@@ -41,8 +41,10 @@ import ink.inkdeck.ui.ReviewScreen
 import ink.inkdeck.ui.SearchScreen
 import ink.inkdeck.ui.SettingsScreen
 import ink.inkdeck.ui.StatsScreen
+import ink.inkdeck.ui.StorageScreen
 import ink.inkdeck.ui.SuspendedScreen
 import ink.inkdeck.ui.defaultBodySizeSp
+import java.io.File
 
 class MainActivity : ComponentActivity() {
 
@@ -184,6 +186,7 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onOpenBackup = viewModel::openBackup,
                                 onOpenAbout = viewModel::openAbout,
+                                onOpenStorage = viewModel::openStorage,
                                 onBack = null,
                             )
 
@@ -198,6 +201,18 @@ class MainActivity : ComponentActivity() {
                             )
 
                             Screen.ABOUT -> AboutScreen(onBack = viewModel::back)
+
+                            Screen.STORAGE -> StorageScreen(
+                                repository = app.repository,
+                                backupsDir = app.backupStore.backupDir,
+                                safetyDir = File(app.filesDir, "safety"),
+                                cacheDir = app.cacheDir,
+                                blocked = viewModel.importBusy ||
+                                    viewModel.backupState is ink.inkdeck.BackupUiState.BackingUp ||
+                                    viewModel.backupState is ink.inkdeck.BackupUiState.Exporting ||
+                                    viewModel.backupState is ink.inkdeck.BackupUiState.Restoring,
+                                onBack = viewModel::back,
+                            )
 
                             Screen.DECK_OPTIONS -> {
                                 val optionsDeck = viewModel.optionsDeck

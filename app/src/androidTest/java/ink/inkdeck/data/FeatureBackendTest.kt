@@ -314,6 +314,29 @@ class FeatureBackendTest {
     }
 
     @Test
+    fun mediaCheckFindsUnusedFileAndTrashRemovesIt() = runBlocking {
+        val repo = AnkiRepository(context, File(workDir, "media-check"))
+        try {
+            repo.seedNotes(count = 1)
+            val orphan = File(repo.mediaDir, "orphan-${System.nanoTime()}.png")
+            orphan.writeBytes(byteArrayOf(1, 2, 3))
+
+            val first = repo.checkMedia()
+            assertTrue("应报告未引用文件：${first.unused}", orphan.name in first.unused)
+
+            repo.trashMediaFiles(listOf(orphan.name))
+            val afterTrash = repo.checkMedia()
+            assertTrue("移入回收站后文件不应再可读", repo.mediaFile(orphan.name) == null)
+            assertTrue("应提示有回收站内容", afterTrash.haveTrash || orphan.name !in afterTrash.unused)
+
+            repo.emptyTrash()
+            assertFalse("清空回收站后应无待清空内容", repo.checkMedia().haveTrash)
+        } finally {
+            repo.close()
+        }
+    }
+
+    @Test
     fun exportsColpkgAndImportsIntoFreshCollection() = runBlocking {
         val out = File(workDir, "collection.colpkg")
         val seed: Seed

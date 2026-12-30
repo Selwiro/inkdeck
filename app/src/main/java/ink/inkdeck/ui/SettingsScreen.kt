@@ -36,6 +36,7 @@ fun SettingsScreen(
     onFullRefresh: () -> Unit,
     onOpenBackup: () -> Unit,
     onOpenAbout: () -> Unit,
+    onOpenStorage: () -> Unit,
     onBack: (() -> Unit)? = null,
 ) {
     var page by remember { mutableIntStateOf(1) }
@@ -84,6 +85,7 @@ fun SettingsScreen(
                 onFullRefresh = onFullRefresh,
                 onOpenBackup = onOpenBackup,
                 onOpenAbout = onOpenAbout,
+                onOpenStorage = onOpenStorage,
             )
         }
     }
@@ -162,6 +164,7 @@ private fun MoreSettings(
     onFullRefresh: () -> Unit,
     onOpenBackup: () -> Unit,
     onOpenAbout: () -> Unit,
+    onOpenStorage: () -> Unit,
 ) {
     InkSectionTitle(stringResource(R.string.settings_refresh))
     Spacer(Modifier.height(inkDp(8.dp)))
@@ -178,6 +181,13 @@ private fun MoreSettings(
             stringResource(if (settings.audioAutoplay) R.string.audio_on else R.string.audio_off),
         ),
         onClick = { settings.updateAudioAutoplay(!settings.audioAutoplay) },
+        modifier = Modifier.fillMaxWidth(),
+    )
+
+    Spacer(Modifier.height(inkDp(12.dp)))
+    InkOutlineButton(
+        label = stringResource(R.string.settings_storage),
+        onClick = onOpenStorage,
         modifier = Modifier.fillMaxWidth(),
     )
 

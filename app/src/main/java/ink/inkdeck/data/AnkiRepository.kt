@@ -6,6 +6,7 @@ import com.google.protobuf.DynamicMessage
 import ink.inkdeck.rslib.AnkiBackend
 import ink.inkdeck.rslib.Proto
 import ink.inkdeck.rslib.addNum
+import ink.inkdeck.rslib.addStr
 import ink.inkdeck.rslib.bool
 import ink.inkdeck.rslib.putBool
 import ink.inkdeck.rslib.enumName
@@ -837,6 +838,36 @@ class AnkiRepository(
 
     /** collection.media 里的文件数（不含 media.db2），用于导入结果提示与验收。 */
     suspend fun mediaFileCount(): Int = withContext(dispatcher) { countMediaFiles() }
+
+    // ---- T057 媒体与空间管理 ----
+
+    suspend fun checkMedia(): MediaCheckResult = withBackend {
+        val response = callDecoding(
+            "MediaService",
+            "CheckMedia",
+            Proto.builder("anki.generic.Empty").build(),
+            "anki.media.CheckMediaResponse",
+        )
+        MediaCheckResult(
+            unused = response.strs("unused"),
+            missing = response.strs("missing"),
+            report = response.str("report"),
+            haveTrash = response.bool("have_trash"),
+        )
+    }
+
+    suspend fun trashMediaFiles(names: List<String>) = withBackend {
+        if (names.isEmpty()) return@withBackend
+        val request = Proto.builder("anki.media.TrashMediaFilesRequest")
+        names.forEach { request.addStr("fnames", it) }
+        call("MediaService", "TrashMediaFiles", request.build())
+        Unit
+    }
+
+    suspend fun emptyTrash() = withBackend {
+        call("MediaService", "EmptyTrash", Proto.builder("anki.generic.Empty").build())
+        Unit
+    }
 
     private fun countMediaFiles(): Int = backend.mediaDir.listFiles()
         ?.count { it.isFile && !it.name.startsWith("collection.media") }
