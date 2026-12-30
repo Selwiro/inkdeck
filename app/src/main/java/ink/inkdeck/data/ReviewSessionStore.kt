@@ -2,7 +2,6 @@ package ink.inkdeck.data
 
 import android.content.Context
 import androidx.core.content.edit
-import java.time.LocalDate
 
 /**
  * 一次可撤销的学习操作：评分（[rating] 非空）或暂停/搁置（[rating] 为空）。
@@ -20,7 +19,7 @@ data class ReviewUndoEntry(
  * 「恢复到哪张卡」不需要存——评分立即写库，后端队列天然接着上次的位置；
  * 这里只记小结计数，退出再进来还能看到本轮累计。
  */
-class ReviewSessionStore(context: Context) {
+class ReviewSessionStore(context: Context) : ReviewSession {
 
     private val prefs = context.applicationContext
         .getSharedPreferences("review_session", Context.MODE_PRIVATE)
@@ -31,7 +30,7 @@ class ReviewSessionStore(context: Context) {
      */
     private val undoStack = ArrayDeque<ReviewUndoEntry>()
 
-    fun summary(): ReviewSummary = ReviewSummary(
+    override fun summary(): ReviewSummary = ReviewSummary(
         again = prefs.getInt(KEY_AGAIN, 0),
         hard = prefs.getInt(KEY_HARD, 0),
         good = prefs.getInt(KEY_GOOD, 0),
@@ -43,23 +42,22 @@ class ReviewSessionStore(context: Context) {
      *
      * 不加这一层的话，从 A 牌组学一半切到 B，B 的小结会带上 A 的次数。
      */
-    fun begin(deckFullName: String): ReviewSummary {
-        val today = LocalDate.now().toString()
+    override fun begin(deckFullName: String, dayKey: String): ReviewSummary {
         if (prefs.getString(KEY_DECK, null) != deckFullName ||
-            prefs.getString(KEY_DATE, null) != today
+            prefs.getString(KEY_DATE, null) != dayKey
         ) {
             // 牌组换了或跨天：上一轮的统计不能带到今天。
             prefs.edit {
                 clear()
                 putString(KEY_DECK, deckFullName)
-                putString(KEY_DATE, today)
+                putString(KEY_DATE, dayKey)
             }
             undoStack.clear()
         }
         return summary()
     }
 
-    fun record(rating: Rating): ReviewSummary {
+    override fun record(rating: Rating): ReviewSummary {
         val next = when (rating) {
             Rating.AGAIN -> summary().copy(again = summary().again + 1)
             Rating.HARD -> summary().copy(hard = summary().hard + 1)
@@ -71,23 +69,23 @@ class ReviewSessionStore(context: Context) {
     }
 
     /** 撤销一次评分：对应档位计数减一（不小于 0），并落盘。 */
-    fun revertRating(rating: Rating): ReviewSummary {
+    override fun revertRating(rating: Rating): ReviewSummary {
         val next = summary().without(rating)
         save(next)
         return next
     }
 
-    fun pushUndo(entry: ReviewUndoEntry) {
+    override fun pushUndo(entry: ReviewUndoEntry) {
         undoStack.addLast(entry)
     }
 
-    fun peekUndo(): ReviewUndoEntry? = undoStack.lastOrNull()
+    override fun peekUndo(): ReviewUndoEntry? = undoStack.lastOrNull()
 
-    fun popUndo(): ReviewUndoEntry? = undoStack.removeLastOrNull()
+    override fun popUndo(): ReviewUndoEntry? = undoStack.removeLastOrNull()
 
-    fun canUndo(): Boolean = undoStack.isNotEmpty()
+    override fun canUndo(): Boolean = undoStack.isNotEmpty()
 
-    fun clearUndo() = undoStack.clear()
+    override fun clearUndo() = undoStack.clear()
 
     fun clear() {
         prefs.edit { clear() }
@@ -99,7 +97,6 @@ class ReviewSessionStore(context: Context) {
         putInt(KEY_HARD, summary.hard)
         putInt(KEY_GOOD, summary.good)
         putInt(KEY_EASY, summary.easy)
-        putString(KEY_DATE, LocalDate.now().toString())
     }
 
     private companion object {

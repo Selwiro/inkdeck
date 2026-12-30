@@ -142,8 +142,17 @@ data class ReviewSummary(
 }
 
 
-/** 后端对空卡的诊断文案（中英文）或答案为空时，视为不可复习。 */
-internal fun isBrokenCard(questionHtml: String, answerHtml: String): Boolean =
-    answerHtml.isBlank() ||
-        questionHtml.contains("未在此卡片上找到") ||
-        questionHtml.contains("This card has no content", ignoreCase = true)
+/**
+ * 空卡判断：以 rslib 的结构化 `RenderCardResponse.is_empty` 为主；
+ * 应用侧只补「答案为空且问题面没有任何媒体」这一条，纯图片/纯音频卡仍可评分。
+ * 不再匹配任何本地化诊断文案，避免繁中漏判或正文碰巧含短语时误判。
+ */
+internal fun isBrokenCard(
+    questionHtml: String,
+    answerHtml: String,
+    backendEmpty: Boolean = false,
+): Boolean {
+    if (backendEmpty) return true
+    if (answerHtml.isNotBlank()) return false
+    return htmlImages(questionHtml).isEmpty() && htmlSounds(questionHtml).isEmpty()
+}

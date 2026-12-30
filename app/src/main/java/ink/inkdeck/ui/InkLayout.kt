@@ -288,15 +288,22 @@ fun InkBarAction(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     textSize: TextUnit = 18.sp,
+    enabled: Boolean = true,
 ) {
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(inkDp(56.dp))
-            .clickableWithoutRipple(onClick),
+            .then(if (enabled) Modifier.clickableWithoutRipple(onClick) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
-        InkText(text = label, size = textSize, weight = FontWeight.Medium, maxLines = 1)
+        InkText(
+            text = label,
+            size = textSize,
+            weight = FontWeight.Medium,
+            maxLines = 1,
+            color = if (enabled) null else DISABLED_INK,
+        )
     }
 }
 

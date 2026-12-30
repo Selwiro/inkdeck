@@ -31,6 +31,7 @@
     <string name="rendering">正在渲染…</string>
 
     <string name="review_failed">學習中斷：%1$s</string>
+    <string name="review_committed_next_failed">已儲存，但下一張載入失敗：%1$s</string>
     <string name="review_loading">正在取下一張卡片…</string>
     <string name="review_show_answer">顯示答案</string>
     <string name="review_back_to_question">回到問題</string>
@@ -43,6 +44,7 @@
     <string name="review_skip_broken">暫停這張並跳過</string>
     <string name="review_broken_title">這張卡沒有可顯示的內容。</string>
     <string name="review_broken_hint">可能是填空缺失、模板爲空，或筆記字段尚未填寫。\n可以暫停這張卡，先繼續學後面的。</string>
+    <string name="review_broken_hw_hint">硬體鍵不會直接暫停空卡。請點按下方「暫停這張並跳過」，之後可在「暫停卡片」恢復。</string>
     <string name="review_finished">這一輪結束了。</string>
     <string name="review_none_today">這個牌組今天沒有待學習的卡片。</string>
     <string name="review_summary">共 %1$d 張：重來 %2$d · 困難 %3$d · 良好 %4$d · 容易 %5$d</string>

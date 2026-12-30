@@ -3,9 +3,14 @@ package ink.inkdeck
 import android.app.Application
 import ink.inkdeck.data.AnkiRepository
 import ink.inkdeck.data.BackupStore
+import ink.inkdeck.data.RepositoryReviewDataSource
+import ink.inkdeck.data.ReviewEngine
 import ink.inkdeck.data.ReviewSessionStore
 import ink.inkdeck.data.SettingsStore
 import ink.inkdeck.importing.PackageImporter
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 
 /**
  * 进程级单例：一个后端句柄、一个导入器。
@@ -24,4 +29,13 @@ class InkdeckApp : Application() {
     val reviewSession: ReviewSessionStore by lazy { ReviewSessionStore(this) }
 
     val backupStore: BackupStore by lazy { BackupStore(this) }
+
+    /** 复习写路径的进程级状态机：离开页面/旋转不会取消已发起的写库。 */
+    val reviewEngine: ReviewEngine by lazy {
+        ReviewEngine(
+            data = RepositoryReviewDataSource(repository),
+            session = reviewSession,
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+        )
+    }
 }

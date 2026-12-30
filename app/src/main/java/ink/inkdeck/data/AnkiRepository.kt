@@ -190,6 +190,8 @@ class AnkiRepository(
         )
         val rawQuestion = response.subs("question_nodes").joinToString("") { it.str("text") }
         val rawAnswer = response.subs("answer_nodes").joinToString("") { it.str("text") }
+        // 空卡以 rslib 的结构化判断为主；应用侧只补「答案为空且问题面没有媒体」这一条。
+        val backendEmpty = response.bool("is_empty")
         // T039：把 [latex]/[$]/[$$] 换成 latex-<sha1>.png|svg，并记录文件名→公式源码。
         // 用笔记类型自己的 latex_svg 开关决定扩展名，与 Anki 桌面/导出的媒体命名一致。
         val useSvg = response.bool("latex_svg")
@@ -208,7 +210,7 @@ class AnkiRepository(
             answerImages = htmlImages(answerHtml),
             questionSounds = htmlSounds(questionHtml),
             answerSounds = htmlSounds(answerHtml),
-            broken = isBrokenCard(questionHtml, answerHtml),
+            broken = isBrokenCard(questionHtml, answerHtml, backendEmpty),
             latexSources = latexSources,
         )
     }
@@ -303,14 +305,15 @@ class AnkiRepository(
     }
 
     /**
-     * 评分：把四档里选中的那档原样回传（`new_state`），调度与间隔计算全部由后端完成。
-     * 返回的 [AnswerOutcome.nextInterval] 是评分前后端给该档的文案（如「1 天」）。
+     * 只写评分：把四档里选中的那档原样回传（`new_state`），调度与间隔计算全部由后端完成。
+     * 返回评分前该档的间隔文案（如「1 天」）。队列读取由调用方单独做，
+     * 这样写成功后的读失败不会被误报成评分失败。
      */
-    suspend fun answerCard(
+    suspend fun answerCardOnly(
         card: ReviewCard,
         rating: Rating,
         millisecondsTaken: Long,
-    ): AnswerOutcome = withBackend {
+    ): String = withBackend {
         val states = Proto.decode("anki.scheduler.SchedulingStates", card.statesBytes)
         val current = states.sub("current") ?: error("调度状态缺少 current")
         val chosen = states.sub(rating.name.lowercase()) ?: error("调度状态缺少 ${rating.name}")
@@ -325,20 +328,54 @@ class AnkiRepository(
             .putNum("milliseconds_taken", millisecondsTaken)
             .build()
         call("SchedulerService", "AnswerCard", answer)
+        nextInterval
+    }
 
+    /**
+     * 兼容旧调用：评分后顺带读一次剩余量。新复习状态机使用 [answerCardOnly] 与
+     * [reviewQueue]，避免把「写成功、读失败」当成评分失败。
+     */
+    suspend fun answerCard(
+        card: ReviewCard,
+        rating: Rating,
+        millisecondsTaken: Long,
+    ): AnswerOutcome {
+        val nextInterval = answerCardOnly(card, rating, millisecondsTaken)
         // 评分后立刻问一次剩余量（只读计数，不再渲染卡片）。
-        val queues = callDecoding(
-            "SchedulerService",
-            "GetQueuedCards",
-            Proto.builder("anki.scheduler.GetQueuedCardsRequest")
-                .putNum("fetch_limit", 1)
-                .build(),
-            "anki.scheduler.QueuedCards",
-        )
+        val queues = withBackend {
+            callDecoding(
+                "SchedulerService",
+                "GetQueuedCards",
+                Proto.builder("anki.scheduler.GetQueuedCardsRequest")
+                    .putNum("fetch_limit", 1)
+                    .build(),
+                "anki.scheduler.QueuedCards",
+            )
+        }
         val remaining = queues.num("new_count").toInt() +
             queues.num("learning_count").toInt() +
             queues.num("review_count").toInt()
-        AnswerOutcome(nextInterval = nextInterval, remaining = remaining)
+        return AnswerOutcome(nextInterval = nextInterval, remaining = remaining)
+    }
+
+    /** rslib 的调度日信息（下一次切日的 epoch 秒），用于本轮小结日界。 */
+    suspend fun schedulingTiming(): SchedulingTiming? = try {
+        withBackend {
+            val response = callDecoding(
+                "SchedulerService",
+                "SchedTimingToday",
+                Proto.builder("anki.generic.Empty").build(),
+                "anki.scheduler.SchedTimingTodayResponse",
+            )
+            SchedulingTiming(
+                daysElapsed = response.num("days_elapsed").toInt(),
+                nextDayAt = response.num("next_day_at"),
+            )
+        }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Throwable) {
+        null
     }
 
     /**

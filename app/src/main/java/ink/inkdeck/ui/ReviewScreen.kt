@@ -18,199 +18,72 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.sp
 import ink.inkdeck.R
 import ink.inkdeck.data.AnkiRepository
 import ink.inkdeck.data.DeckNode
 import ink.inkdeck.data.Rating
-import ink.inkdeck.data.ReviewCard
-import ink.inkdeck.data.ReviewQueue
-import ink.inkdeck.data.ReviewSessionStore
-import ink.inkdeck.data.ReviewSummary
-import ink.inkdeck.data.ReviewUndoEntry
-import ink.inkdeck.rslib.RslibException
+import ink.inkdeck.data.ReviewEngine
+import ink.inkdeck.data.ReviewUiState
 import ink.inkdeck.ui.html.HtmlContent
-import kotlinx.coroutines.launch
-
-/** 复习页状态。 */
-private sealed interface ReviewUiState {
-    data object Loading : ReviewUiState
-    data class Showing(val card: ReviewCard, val counts: ReviewQueue, val answerShown: Boolean) : ReviewUiState
-    data class Finished(val summary: ReviewSummary) : ReviewUiState
-    data class Failed(val message: String) : ReviewUiState
-}
 
 /**
  * 学习模式：只显示卡片本身，问题面/答案面靠内容区分，不写「问题 / 答案」标题，
  * 也不显示内部卡片编号。
  *
- * 调度完全交给 rslib：每次评分把「选中档位的 SchedulingState」原样回传，
- * 间隔/到期时间是后端算好的文案，Kotlin 侧不碰任何算法。
- *
- * 版式：顶栏（返回 + 牌组名 + 余量 + 右上「卡片列表」）+ 正文 + 底部操作
- * （显示答案 / 四档评分，左右贯通、不留边距）。
+ * 调度完全交给 rslib；写库、undo 栈与小结由进程级 [ReviewEngine] 持有，
+ * 页面只渲染状态，离开/旋转不会取消已发起的提交。
  */
 @Composable
 fun ReviewScreen(
+    engine: ReviewEngine,
     repository: AnkiRepository,
-    sessionStore: ReviewSessionStore,
     deck: DeckNode,
     audioAutoplay: Boolean,
     onExit: () -> Unit,
     onBrowseCards: () -> Unit,
+    onOpenSuspended: () -> Unit,
 ) {
     val context = LocalContext.current
-    var state by remember { mutableStateOf<ReviewUiState>(ReviewUiState.Loading) }
-    var summary by remember { mutableStateOf(sessionStore.summary()) }
-    var shownAt by remember { mutableStateOf(System.currentTimeMillis()) }
-    // 评分/暂停提交期间锁住输入：后端调用完成前再点一次会重复提交同一张卡。
-    var submitting by remember { mutableStateOf(false) }
-    var canUndo by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
+    val current = engine.state
+    val summary = engine.summary
+    val canUndo = engine.canUndo
+    var brokenNotice by remember { mutableStateOf(false) }
 
-    suspend fun loadNext() {
-        state = ReviewUiState.Loading
-        runCatching { repository.reviewQueue(limit = 1, deckId = deck.id) }
-            .onSuccess { queue ->
-                submitting = false
-                if (queue.isEmpty) {
-                    state = ReviewUiState.Finished(summary)
-                } else {
-                    shownAt = System.currentTimeMillis()
-                    state = ReviewUiState.Showing(queue.cards.first(), queue, answerShown = false)
-                }
-            }
-            .onFailure {
-                submitting = false
-                state = ReviewUiState.Failed(it.message ?: it::class.simpleName.orEmpty())
-            }
-    }
-
-    // 换牌组时清零本轮计数；同一牌组再次进入则保留本轮累计。
     LaunchedEffect(deck.id) {
-        summary = sessionStore.begin(deck.fullName)
-        canUndo = sessionStore.canUndo()
-        loadNext()
+        engine.start(deck)
     }
-
-    fun rate(rating: Rating) {
-        if (submitting) return
-        val current = state as? ReviewUiState.Showing ?: return
-        if (current.card.broken) return
-        submitting = true
-        val elapsed = (System.currentTimeMillis() - shownAt).coerceAtLeast(0)
-        scope.launch {
-            runCatching { repository.answerCard(current.card, rating, elapsed) }
-                .onSuccess {
-                    sessionStore.pushUndo(ReviewUndoEntry(current.card, current.counts, rating))
-                    canUndo = true
-                    summary = sessionStore.record(rating)
-                    loadNext()
-                }
-                .onFailure {
-                    submitting = false
-                    state = ReviewUiState.Failed(it.message ?: it::class.simpleName.orEmpty())
-                }
-        }
-    }
-
-    /** 空卡（填空缺失/模板为空）无法评分，暂停掉继续下一张，避免整副牌卡在这一张。 */
-    fun skipBroken() {
-        if (submitting) return
-        val current = state as? ReviewUiState.Showing ?: return
-        if (!current.card.broken) return
-        submitting = true
-        scope.launch {
-            runCatching { repository.suspendCard(current.card.cardId) }
-                .onSuccess {
-                    sessionStore.pushUndo(ReviewUndoEntry(current.card, current.counts, rating = null))
-                    canUndo = true
-                    loadNext()
-                }
-                .onFailure {
-                    submitting = false
-                    state = ReviewUiState.Failed(it.message ?: it::class.simpleName.orEmpty())
-                }
-        }
-    }
-
-    /**
-     * 搁置：BURY_USER（不是 suspend）。搁置成功后立即取下一张，本轮队列不再出现；
-     * 与评分共用同一个撤销栈，撤销时后端 Undo 会把卡片放回原队列并回到该卡答案面。
-     */
-    fun bury(current: ReviewUiState.Showing, siblings: Boolean) {
-        if (submitting) return
-        submitting = true
-        scope.launch {
-            runCatching {
-                repository.buryCard(current.card.cardId, current.card.noteId, siblings)
-            }
-                .onSuccess {
-                    sessionStore.pushUndo(ReviewUndoEntry(current.card, current.counts, rating = null))
-                    canUndo = true
-                    loadNext()
-                }
-                .onFailure {
-                    submitting = false
-                    state = ReviewUiState.Failed(it.message ?: it::class.simpleName.orEmpty())
-                }
-        }
-    }
-
-    /**
-     * 撤销上一次评分/暂停/搁置：先让后端回退（不会产生重复复习记录），
-     * 再用本地快照回到那张卡的答案面并恢复四档按钮；评分类操作同步回退小结计数。
-     */
-    fun undo() {
-        if (submitting) return
-        val entry = sessionStore.peekUndo() ?: return
-        submitting = true
-        scope.launch {
-            runCatching { repository.undo() }
-                .onSuccess {
-                    sessionStore.popUndo()
-                    canUndo = sessionStore.canUndo()
-                    entry.rating?.let { summary = sessionStore.revertRating(it) }
-                    shownAt = System.currentTimeMillis()
-                    submitting = false
-                    state = ReviewUiState.Showing(entry.card, entry.counts, answerShown = true)
-                }
-                .onFailure {
-                    // 后端 undo 栈已被清空（例如重启过后端）：本地历史同步失效。
-                    if (it is RslibException && it.kind == RslibException.Kind.UNDO_EMPTY) {
-                        sessionStore.clearUndo()
-                        canUndo = false
-                    }
-                    submitting = false
-                    state = ReviewUiState.Failed(it.message ?: it::class.simpleName.orEmpty())
-                }
-        }
+    LaunchedEffect((current as? ReviewUiState.Showing)?.card?.cardId) {
+        brokenNotice = false
     }
 
     DisposableEffect(Unit) {
         HardwareKeys.onVolumeDown = {
-            val current = state
+            val state = engine.state
             when {
-                current is ReviewUiState.Showing && current.card.broken -> skipBroken()
-                current is ReviewUiState.Showing && !current.answerShown ->
-                    state = current.copy(answerShown = true)
-                current is ReviewUiState.Showing -> rate(Rating.GOOD)
+                state is ReviewUiState.Showing && state.submitting -> Unit
+                // 空卡不能靠硬件键静默永久暂停：给提示，由用户明确点按底部按钮。
+                state is ReviewUiState.Showing && state.card.broken -> brokenNotice = true
+                state is ReviewUiState.Showing && !state.answerShown -> engine.showAnswer()
+                state is ReviewUiState.Showing -> engine.rate(Rating.GOOD)
             }
-            // 学习页始终消费音量键，不把按键漏给系统音量面板。
             true
         }
         HardwareKeys.onVolumeUp = {
-            val current = state
-            if (current is ReviewUiState.Showing && current.answerShown) {
-                rate(Rating.AGAIN)
+            val state = engine.state
+            if (state is ReviewUiState.Showing &&
+                !state.card.broken &&
+                state.answerShown &&
+                !state.submitting
+            ) {
+                engine.rate(Rating.AGAIN)
             }
             true
         }
@@ -220,7 +93,6 @@ fun ReviewScreen(
         }
     }
 
-    val current = state
     val audioCard = (current as? ReviewUiState.Showing)?.takeIf { !it.card.broken }
     LaunchedEffect(audioCard?.card?.cardId, audioCard?.answerShown, audioAutoplay) {
         // 进卡/切到答案面时自动播放本侧音频一次；换卡、换面前先停掉上一段。
@@ -237,6 +109,7 @@ fun ReviewScreen(
     DisposableEffect(Unit) {
         onDispose { SoundPlayer.stop() }
     }
+
     val counts = (current as? ReviewUiState.Showing)?.counts
     val subtitle = if (counts != null) {
         stringResource(
@@ -270,6 +143,7 @@ fun ReviewScreen(
             // 否则刚评完的最后一次操作无法撤回（验收「连续撤销直到无历史」）。
             val showAux = (showing != null && (showing.answerShown || canUndo)) ||
                 (finishedWithSummary && canUndo)
+            val busy = showing?.submitting == true
             Column {
                 // 操作区（撤销 / 搁置）：不占四档评分主位，放在评分条上方。
                 if (showAux) {
@@ -278,10 +152,10 @@ fun ReviewScreen(
                         answerShown = showing?.answerShown == true,
                         canBury = showing != null && !showing.card.broken,
                         canUndo = canUndo,
-                        busy = submitting,
-                        onUndo = ::undo,
-                        onBury = { showing?.let { bury(it, siblings = false) } },
-                        onBurySiblings = { showing?.let { bury(it, siblings = true) } },
+                        busy = busy,
+                        onUndo = engine::undo,
+                        onBury = { engine.bury(siblings = false) },
+                        onBurySiblings = { engine.bury(siblings = true) },
                     )
                 }
                 // 只有业务操作存在时才画这一条顶部分隔线；评分条本身不再画外框。
@@ -291,15 +165,18 @@ fun ReviewScreen(
                         when {
                             current.card.broken -> InkBarAction(
                                 label = stringResource(R.string.review_skip_broken),
-                                onClick = ::skipBroken,
+                                onClick = engine::skipBroken,
+                                enabled = !current.submitting,
                             )
                             !current.answerShown -> InkBarAction(
                                 label = stringResource(R.string.review_show_answer),
-                                onClick = { state = current.copy(answerShown = true) },
+                                onClick = engine::showAnswer,
+                                enabled = !current.submitting,
                             )
                             else -> RatingButtons(
                                 labels = current.card.ratingLabels,
-                                onRate = ::rate,
+                                enabled = !current.submitting,
+                                onRate = engine::rate,
                             )
                         }
                     }
@@ -317,7 +194,7 @@ fun ReviewScreen(
 
                     is ReviewUiState.Failed -> InkBarAction(
                         label = stringResource(R.string.retry),
-                        onClick = { scope.launch { loadNext() } },
+                        onClick = engine::retry,
                     )
 
                     ReviewUiState.Loading -> Unit
@@ -340,6 +217,20 @@ fun ReviewScreen(
                     InkText(
                         text = stringResource(R.string.review_broken_hint),
                         size = 14.sp,
+                    )
+                    if (brokenNotice) {
+                        Spacer(Modifier.height(inkDp(8.dp)))
+                        InkText(
+                            text = stringResource(R.string.review_broken_hw_hint),
+                            size = 14.sp,
+                        )
+                    }
+                    Spacer(Modifier.height(inkDp(12.dp)))
+                    InkOutlineButton(
+                        label = stringResource(R.string.suspended_entry),
+                        onClick = onOpenSuspended,
+                        modifier = Modifier.fillMaxWidth(),
+                        textSize = 16.sp,
                     )
                 } else {
                     val showingAnswer = current.answerShown
@@ -383,7 +274,11 @@ fun ReviewScreen(
             }
 
             is ReviewUiState.Failed -> InkText(
-                text = stringResource(R.string.review_failed, current.message),
+                text = if (current.committed) {
+                    stringResource(R.string.review_committed_next_failed, current.message)
+                } else {
+                    stringResource(R.string.review_failed, current.message)
+                },
                 size = 18.sp,
             )
         }
@@ -437,7 +332,11 @@ private fun ReviewAuxRow(
 }
 
 @Composable
-private fun RatingButtons(labels: List<String>, onRate: (Rating) -> Unit) {
+private fun RatingButtons(
+    labels: List<String>,
+    enabled: Boolean,
+    onRate: (Rating) -> Unit,
+) {
     val ink = LocalInkColors.current.ink
     Row(
         modifier = Modifier
@@ -458,6 +357,7 @@ private fun RatingButtons(labels: List<String>, onRate: (Rating) -> Unit) {
             RatingSegment(
                 label = stringResource(rating.labelRes),
                 interval = interval,
+                enabled = enabled,
                 onClick = { onRate(rating) },
                 modifier = Modifier.weight(1f).fillMaxHeight(),
             )
@@ -469,23 +369,30 @@ private fun RatingButtons(labels: List<String>, onRate: (Rating) -> Unit) {
 private fun RatingSegment(
     label: String,
     interval: String,
+    enabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    Column(
-        modifier = modifier.clickable(
+    val clickModifier = if (enabled) {
+        Modifier.clickable(
             interactionSource = interactionSource,
             indication = null,
             onClick = onClick,
-        ),
+        )
+    } else {
+        Modifier
+    }
+    val color = if (enabled) null else DISABLED_INK
+    Column(
+        modifier = modifier.then(clickModifier),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        InkText(text = label, size = 17.sp, weight = FontWeight.Medium, maxLines = 1)
+        InkText(text = label, size = 17.sp, weight = FontWeight.Medium, maxLines = 1, color = color)
         if (interval.isNotBlank()) {
             Spacer(Modifier.height(inkDp(2.dp)))
-            InkText(text = interval, size = 14.sp, maxLines = 1)
+            InkText(text = interval, size = 14.sp, maxLines = 1, color = color)
         }
     }
 }

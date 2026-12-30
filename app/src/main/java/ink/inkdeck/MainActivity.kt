@@ -150,12 +150,13 @@ class MainActivity : ComponentActivity() {
                                     LaunchedEffect(Unit) { viewModel.openDecks() }
                                 } else {
                                     ReviewScreen(
+                                        engine = app.reviewEngine,
                                         repository = app.repository,
-                                        sessionStore = app.reviewSession,
                                         deck = deck,
                                         audioAutoplay = settings.audioAutoplay,
                                         onExit = viewModel::openDecks,
                                         onBrowseCards = viewModel::openCards,
+                                        onOpenSuspended = viewModel::openSuspended,
                                     )
                                 }
                             }

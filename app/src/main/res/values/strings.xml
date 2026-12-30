@@ -35,6 +35,7 @@
 
     <!-- Review -->
     <string name="review_failed">Study interrupted: %1$s</string>
+    <string name="review_committed_next_failed">Saved, but loading the next card failed: %1$s</string>
     <string name="review_loading">Fetching the next card…</string>
     <string name="review_show_answer">Show answer</string>
     <string name="review_back_to_question">Back to question</string>
@@ -47,6 +48,7 @@
     <string name="review_skip_broken">Suspend and skip</string>
     <string name="review_broken_title">This card has no content to show.</string>
     <string name="review_broken_hint">A cloze may be missing, the template empty, or the fields unfilled.\nYou can suspend this card and continue.</string>
+    <string name="review_broken_hw_hint">Hardware keys do not suspend an empty card. Tap \"Suspend and skip\" below; you can restore it from Suspended cards.</string>
     <string name="review_finished">This round is complete.</string>
     <string name="review_none_today">No cards to study in this deck today.</string>
     <string name="review_summary">%1$d cards: Again %2$d · Hard %3$d · Good %4$d · Easy %5$d</string>
