@@ -14,7 +14,7 @@ Inkdeck is an unofficial Anki-compatible client for e-ink Android devices; not a
 
 Inkdeck is an Anki-compatible study client rebuilt for e-ink Android devices. Import an `.apkg` deck, page through decks and cards, rate cards under Anki's own scheduling, and check today's statistics; images and audio inside the package display and play inline.
 
-The current 0.1.0 build runs without network access, accounts, ads or analytics, and keeps decks and study records on the device; AnkiWeb sync is planned for phase 2. The interface is rebuilt around e-ink refresh and contrast: no animation, no ripple, fixed black-on-white, full-page redraw. Import, due queue, scheduling and statistics are delegated to rslib, the official Anki Rust backend, so intervals and due dates match the official client.
+The current 0.1.1 development build runs without network access, accounts, ads or analytics, and keeps decks and study records on the device; AnkiWeb sync is planned for phase 2. The interface is rebuilt around e-ink refresh and contrast: no animation, no ripple, fixed black-on-white, full-page redraw. Import, due queue, scheduling and statistics are delegated to rslib, the official Anki Rust backend, so intervals and due dates match the official client.
 
 ## Highlights
 
@@ -102,7 +102,7 @@ The UI is fixed black-on-white; invert and colour themes were removed on 2026-11
 - **Automatic backup:** Once per day when the app returns to the foreground, `CollectionService.CreateBackup` writes a no-media `.colpkg` into app-private `files/backups/`; only the newest 5 are kept. Backup page 1 shows the latest time, full path and count, with a manual Back up now button.
 - **Deck `.apkg`:** Backup page 2 exports the most recently opened deck (whole collection when none is selected) with study progress, deck config and media, so due dates, intervals and media survive import into desktop Anki.
 - **Whole collection `.colpkg`:** Includes media, for moving devices or importing back into desktop Anki. Exports run in the background, so you can go back and keep studying; failures are only reported on the backup page.
-- **About:** The version comes from `BuildConfig` (currently `0.1.0 (1)`). It lists rslib / Anki (AGPL-3.0-or-later), AndroidX / Compose (Apache-2.0), Protocol Buffers (BSD-3-Clause), Kotlin / Coroutines (Apache-2.0), and reserved 0.2 entries for JLaTeXMath (GPL-2.0-or-later) and bundled open-source fonts. Full texts live in [`docs/licenses/`](docs/licenses/THIRD_PARTY_NOTICES.md).
+- **About:** The version comes from `BuildConfig` (currently `0.1.1 (2)`). It lists rslib / Anki (AGPL-3.0-or-later), AndroidX / Compose (Apache-2.0), Protocol Buffers (BSD-3-Clause), Kotlin / Coroutines (Apache-2.0), and reserved 0.2 entries for JLaTeXMath (GPL-2.0-or-later) and bundled open-source fonts. Full texts live in [`docs/licenses/`](docs/licenses/THIRD_PARTY_NOTICES.md).
 
 ### Card rendering and media
 
@@ -117,7 +117,7 @@ Card bodies use a hand-written HTML/CSS subset renderer; there is no WebView:
 
 ## Download and installation
 
-Current version is **0.1.0 (versionCode 1)**. It has passed the first on-device acceptance round on the Moaan InkPad X and is published as a **pre-release**. Download:
+The current development version is **0.1.1 (versionCode 2, unreleased)**. Version 0.1.0 passed the first on-device acceptance round on the Moaan InkPad X and is published as a **pre-release**. Published 0.1.0 downloads:
 
 - [arm64-v8a APK](https://github.com/Selwiro/inkdeck/releases/download/v0.1.0/inkdeck-0.1.0-arm64-v8a.apk)
 - [armeabi-v7a APK](https://github.com/Selwiro/inkdeck/releases/download/v0.1.0/inkdeck-0.1.0-armeabi-v7a.apk)
@@ -141,14 +141,14 @@ See the Developer guide below for building and installing from source.
 | Item | Handling |
 |---|---|
 | Data storage | Deck library and `collection.media/` under the app-private `files/anki/` directory |
-| Network | 0.1.0 declares no `INTERNET` permission and the app itself does not go online; network access will only be added when AnkiWeb sync lands in phase 2 |
-| Accounts | 0.1.0 has no account, subscription, ads or analytics; phase 2 will sign in with an AnkiWeb account |
+| Network | 0.1.1 declares no `INTERNET` permission and the app itself does not go online; network access will only be added when AnkiWeb sync lands in phase 2 |
+| Accounts | 0.1.1 has no account, subscription, ads or analytics; phase 2 will sign in with an AnkiWeb account |
 | `.apkg` import | Copied, verified and parsed on the device; the temporary package is removed after import |
 | Card media | Images and audio are imported with the package and read from local files when rendered |
 | Automatic backup | Once per day when the app returns to the foreground, written under app-private `files/backups/` (a no-media `.colpkg`), keeping only the newest 5 by filename; no upload, no network |
 | Export `.apkg` / `.colpkg` | The user picks the destination through the system file picker (e.g. Download); `.apkg` defaults to the current deck (whole collection when none is selected), both exports include media and `.apkg` also includes study progress; exported files are yours to keep |
 | Undo history | In-memory snapshots for the current process only; cleared on exit/restart and when entering Import, Backup & export or Suspended cards |
-| System backup | `allowBackup=true`; if Android auto backup is enabled on the device, the system may back up app data. That is controlled by system settings, not an upload by the app |
+| System backup | `allowBackup=false`: the app does not participate in Android auto backup or device transfer. Use the in-app restore or export `.colpkg`/`.apkg` to migrate |
 | Uninstall / clear data | Deletes the app-private directory, including decks and study records |
 
 In-app export and automatic backup are available, but automatic backups exclude media and live in app-private storage, so uninstalling or clearing data removes them. For long-term storage or moving devices, export from the Backup page and keep the file outside the app.
@@ -269,7 +269,7 @@ adb shell am start -n ink.inkdeck/.MainActivity
 ./gradlew :app:testDebugUnitTest
 ```
 
-The project currently has **73 JVM unit tests** (HTML/CSS subset, first-field preview, width classes, backup retention and filenames, round-summary rollback, suspended-card mapping, deck-option mapping, LaTeX image-name resolution, search pagination, third-party license list and more).
+The project currently has **74 JVM unit tests** (HTML/CSS subset, first-field preview, width classes, backup retention and filenames, round-summary rollback, suspended-card mapping, deck-option mapping, LaTeX image-name resolution, search pagination, third-party license list and more).
 
 Instrumentation tests need an emulator or device:
 
@@ -277,7 +277,7 @@ Instrumentation tests need an emulator or device:
 ./gradlew :app:connectedDebugAndroidTest
 ```
 
-There are **33 instrumentation tests** (rslib runtime channel, import, paged browsing, review, statistics, nested-deck search, plus export/automatic-backup policy, undo, suspended-card restore, bury, deck options, LaTeX extraction, search syntax and audio-autoplay persistence).
+There are **37 instrumentation tests** (rslib runtime channel, import, paged browsing, review, statistics, nested-deck search, plus export/automatic-backup policy, undo, suspended-card restore, bury, deck options, LaTeX extraction, search syntax and audio-autoplay persistence).
 
 ### Continuous integration
 
@@ -338,7 +338,7 @@ The mirror is configured in the root `settings.gradle.kts`; missing artifacts fa
 
 ## Feedback and contributing
 
-Bug reports, suggestions and pull requests are all welcome. Version 0.1.0 has only been verified on one e-ink device, so reports from other models — especially about display, paging and ghosting — are particularly useful.
+Bug reports, suggestions and pull requests are all welcome. Version 0.1.1 has only been verified on one e-ink device, so reports from other models — especially about display, paging and ghosting — are particularly useful.
 
 ### Reporting issues
 

@@ -38,8 +38,8 @@ android {
         applicationId = "ink.inkdeck"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.1.1"
         buildConfigField("String", "ANKI_TAG", "\"$ankiTag\"")
         // 运行时通道的验收靠 instrumentation 测试（模拟器上真加载 .so、真跑一次 protobuf 往返）。
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
