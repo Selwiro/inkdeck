@@ -56,6 +56,14 @@ class ReviewEngineTest {
         override suspend fun hasUndoHistory(): Boolean = hasUndo
 
         override suspend fun schedulingTiming(): SchedulingTiming? = timing
+
+        override suspend fun prefetchNext() = Unit
+
+        override suspend fun setCardFlag(cardId: Long, flag: Int) {
+            flagCalls += cardId to flag
+        }
+
+        val flagCalls = mutableListOf<Pair<Long, Int>>()
     }
 
     private class FakeSession : ReviewSession {
@@ -331,5 +339,27 @@ class ReviewEngineTest {
         assertEquals(2L, state.card.cardId)
         assertEquals(0, session.summary().total)
         assertEquals(1, data.commits.size)
+    }
+
+    @Test
+    fun togglingFlagDoesNotTouchSummaryOrUndoStack() {
+        val data = FakeData()
+        data.queues.addLast(Result.success(queue(1)))
+        val session = FakeSession()
+        val engine = engine(data, session)
+
+        engine.start(deck())
+        engine.showAnswer()
+        engine.toggleFlag()
+
+        assertEquals(listOf(1L to 1), data.flagCalls)
+        assertEquals(1, (engine.state as ReviewUiState.Showing).card.flags)
+        assertEquals(0, session.summary().total)
+        assertEquals(1, session.undoSize)
+
+        engine.toggleFlag()
+        assertEquals(listOf(1L to 1, 1L to 0), data.flagCalls)
+        assertEquals(0, (engine.state as ReviewUiState.Showing).card.flags)
+        assertEquals(2, session.undoSize)
     }
 }
