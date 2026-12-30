@@ -38,6 +38,7 @@ fun CardListScreen(
     onPageChange: (Int) -> Unit,
     onBack: () -> Unit,
     onOpenCard: (CardRow) -> Unit,
+    onOpenDeckOptions: (DeckNode) -> Unit,
 ) {
     // 18sp 保持 6 行；大字号按屏幕高度降行，10 寸 26sp 仍为 5 行。
     val scale = LocalInkScale.current
@@ -107,6 +108,13 @@ fun CardListScreen(
             )
         } ?: stringResource(R.string.reading_cards),
         onBack = onBack,
+        trailing = {
+            InkTouchText(
+                label = stringResource(R.string.deck_options_entry),
+                onClick = { onOpenDeckOptions(deck) },
+                textSize = 16.sp,
+            )
+        },
     ) {
         Spacer(Modifier.height(inkDp(4.dp)))
         when {

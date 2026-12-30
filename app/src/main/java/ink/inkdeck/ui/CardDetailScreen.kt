@@ -54,10 +54,21 @@ fun CardDetailScreen(
     }
 
     DisposableEffect(Unit) {
-        // 这个页面没有翻页语义，清掉路由，避免音量键误触发上一页。
-        HardwareKeys.onVolumeDown = null
-        HardwareKeys.onVolumeUp = null
-        onDispose { }
+        // 卡片浏览页：音量下/翻页下切换问题/答案，音量上/翻页上回到问题。
+        HardwareKeys.onVolumeDown = {
+            val rendered = card
+            if (rendered != null && !rendered.broken) showAnswer = !showAnswer
+            true
+        }
+        HardwareKeys.onVolumeUp = {
+            val rendered = card
+            if (rendered != null && !rendered.broken) showAnswer = false
+            true
+        }
+        onDispose {
+            HardwareKeys.onVolumeDown = null
+            HardwareKeys.onVolumeUp = null
+        }
     }
 
     LaunchedEffect(card?.cardId, showAnswer, audioAutoplay) {

@@ -129,6 +129,7 @@ class MainActivity : ComponentActivity() {
                                         onPageChange = { viewModel.cardPage = it },
                                         onBack = viewModel::openReview,
                                         onOpenCard = { viewModel.openCard(it.cardId) },
+                                        onOpenDeckOptions = viewModel::openDeckOptions,
                                     )
                                 }
                             }
@@ -305,11 +306,24 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
-        if (keyCode == KeyEvent.KEYCODE_VOLUME_DOWN || keyCode == KeyEvent.KEYCODE_VOLUME_UP) {
-            if (HardwareKeys.hasHandler(keyCode)) {
+        val routedKey = when (keyCode) {
+            KeyEvent.KEYCODE_VOLUME_DOWN,
+            KeyEvent.KEYCODE_PAGE_DOWN,
+            KeyEvent.KEYCODE_DPAD_DOWN,
+            -> KeyEvent.KEYCODE_VOLUME_DOWN
+
+            KeyEvent.KEYCODE_VOLUME_UP,
+            KeyEvent.KEYCODE_PAGE_UP,
+            KeyEvent.KEYCODE_DPAD_UP,
+            -> KeyEvent.KEYCODE_VOLUME_UP
+
+            else -> keyCode
+        }
+        if (routedKey == KeyEvent.KEYCODE_VOLUME_DOWN || routedKey == KeyEvent.KEYCODE_VOLUME_UP) {
+            if (HardwareKeys.hasHandler(routedKey)) {
                 // 长按产生的重复事件只消费、不执行：否则按住音量键会连续评分。
                 if ((event?.repeatCount ?: 0) > 0) return true
-                HardwareKeys.handle(keyCode)
+                HardwareKeys.handle(routedKey)
                 return true
             }
         }
