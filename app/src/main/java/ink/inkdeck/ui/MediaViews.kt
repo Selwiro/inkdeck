@@ -298,7 +298,13 @@ internal object SoundPlayer {
         val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
             .setAudioAttributes(audioAttributes)
             .build()
-        manager?.requestAudioFocus(focus)
+        if (manager != null &&
+            manager.requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+        ) {
+            failedName = files.first().name
+            state = AudioPlaybackState.FAILED
+            return
+        }
         audioManager = manager
         focusRequest = focus
         attributes = audioAttributes
@@ -319,7 +325,17 @@ internal object SoundPlayer {
         try {
             next.setAudioAttributes(attributes)
             next.setDataSource(file.absolutePath)
-            next.prepare()
+            next.setOnPreparedListener { mp ->
+                if (myToken != token || player !== mp) {
+                    runCatching { mp.release() }
+                    return@setOnPreparedListener
+                }
+                try {
+                    mp.start()
+                } catch (_: Exception) {
+                    fail(file.name)
+                }
+            }
             next.setOnCompletionListener {
                 Handler(Looper.getMainLooper()).post {
                     if (myToken != token) return@post
@@ -335,8 +351,8 @@ internal object SoundPlayer {
                 }
                 true
             }
-            next.start()
             player = next
+            next.prepareAsync()
         } catch (_: Exception) {
             runCatching { next.release() }
             fail(file.name)

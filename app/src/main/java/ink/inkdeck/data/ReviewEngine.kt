@@ -26,6 +26,7 @@ interface ReviewDataSource {
     suspend fun undo()
     suspend fun hasUndoHistory(): Boolean
     suspend fun schedulingTiming(): SchedulingTiming?
+    suspend fun prefetchNext()
 }
 
 /** 本轮小结与 undo 快照的持久化能力。 */
@@ -302,6 +303,8 @@ class ReviewEngine(
                 answerShown = false,
                 submitting = false,
             )
+            // 后台渲染队列里的下一张；不改变调度，也不阻塞当前卡片操作。
+            scope.launch { runCatching { data.prefetchNext() } }
         }
     }
 
@@ -370,4 +373,6 @@ class RepositoryReviewDataSource(private val repository: AnkiRepository) : Revie
     override suspend fun hasUndoHistory(): Boolean = repository.hasUndoHistory()
 
     override suspend fun schedulingTiming(): SchedulingTiming? = repository.schedulingTiming()
+
+    override suspend fun prefetchNext() = repository.prefetchNextCard()
 }

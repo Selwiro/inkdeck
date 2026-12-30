@@ -27,6 +27,7 @@ import kotlinx.coroutines.CancellationException
 import java.io.Closeable
 import java.io.File
 import java.util.concurrent.Executors
+import java.util.LinkedHashMap
 
 /**
  * 应用的数据入口：一个后端句柄 + 一条后端线程。
@@ -48,6 +49,12 @@ class AnkiRepository(
         Thread(runnable, "anki-backend")
     }
     private val dispatcher = executor.asCoroutineDispatcher()
+
+    /** 渲染结果按卡缓存（上限 32），供下一张预取与撤销后复用。 */
+    private val renderCache = object : LinkedHashMap<Long, RenderedCard>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Long, RenderedCard>?): Boolean =
+            size > 32
+    }
 
     init {
         // descriptor 集合随 APK 打包，进程内只解析一次。
@@ -177,6 +184,7 @@ class AnkiRepository(
     }
 
     private fun AnkiBackend.renderCardInBackend(cardId: Long): RenderedCard {
+        renderCache[cardId]?.let { return it }
         val response = callDecoding(
             "CardRenderingService",
             "RenderExistingCard",
@@ -209,7 +217,7 @@ class AnkiRepository(
             answerSounds = htmlSounds(answerHtml),
             broken = isBrokenCard(questionHtml, answerHtml, backendEmpty),
             latexSources = latexSources,
-        )
+        ).also { renderCache[cardId] = it }
     }
 
     /**
@@ -299,6 +307,24 @@ class AnkiRepository(
             learningCount = response.num("learning_count").toInt(),
             reviewCount = response.num("review_count").toInt(),
         )
+    }
+
+    /**
+     * 预取当前牌组队列里的第二张卡（仅渲染 HTML，不改变队列/调度）。
+     * 下一次 reviewQueue 命中 renderCache 时无需再次调用 RenderExistingCard。
+     */
+    suspend fun prefetchNextCard() = withBackend {
+        val response = callDecoding(
+            "SchedulerService",
+            "GetQueuedCards",
+            Proto.builder("anki.scheduler.GetQueuedCardsRequest")
+                .putNum("fetch_limit", 2)
+                .build(),
+            "anki.scheduler.QueuedCards",
+        )
+        val nextId = response.subs("cards").getOrNull(1)?.sub("card")?.num("id")
+            ?: return@withBackend
+        renderCardInBackend(nextId)
     }
 
     /**
@@ -482,6 +508,7 @@ class AnkiRepository(
         packagePath: String,
         preserveScheduling: Boolean = false,
     ): ImportResult = withBackend {
+        renderCache.clear()
         val deckIdsBefore = deckTreeInBackend().flatten().map { it.id }.toSet()
         val mediaBefore = countMediaFiles()
         val presets = callDecoding(
@@ -608,6 +635,7 @@ class AnkiRepository(
      * 校验通过后才原子替换集合；失败时保留旧集合。恢复后必须重新打开集合。
      */
     suspend fun restoreColpkg(packagePath: String) = withBackend {
+        renderCache.clear()
         closeCollection()
         val request = Proto.builder("anki.import_export.ImportCollectionPackageRequest")
             .putStr("col_path", collectionFile.absolutePath)
