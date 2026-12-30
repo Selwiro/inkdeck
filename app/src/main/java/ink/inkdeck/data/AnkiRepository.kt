@@ -596,6 +596,26 @@ class AnkiRepository(
     }
 
     /**
+     * 从 .colpkg 恢复整库（含媒体）。上游要求集合处于关闭状态，并会先把包解到临时文件、
+     * 校验通过后才原子替换集合；失败时保留旧集合。恢复后必须重新打开集合。
+     */
+    suspend fun restoreColpkg(packagePath: String) = withBackend {
+        closeCollection()
+        val request = Proto.builder("anki.import_export.ImportCollectionPackageRequest")
+            .putStr("col_path", collectionFile.absolutePath)
+            .putStr("backup_path", packagePath)
+            .putStr("media_folder", mediaDir.absolutePath)
+            .putStr("media_db", File(collectionFile.parentFile, "collection.media.db2").absolutePath)
+            .build()
+        try {
+            call("ImportExportService", "ImportCollectionPackage", request)
+        } finally {
+            reopenCollection()
+        }
+        Unit
+    }
+
+    /**
      * 调 CollectionService.CreateBackup 生成一份无媒体备份（.colpkg）。
      * [force] 忽略间隔立即生成；等待写盘完成后返回是否真的生成（false = 后端判定跳过）。
      */

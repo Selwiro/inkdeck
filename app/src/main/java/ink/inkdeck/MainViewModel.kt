@@ -15,6 +15,7 @@ import ink.inkdeck.data.BackupSummary
 import ink.inkdeck.data.DeckNode
 import ink.inkdeck.data.ImportResult
 import ink.inkdeck.data.exportFileName
+import ink.inkdeck.data.isValidColpkg
 import ink.inkdeck.data.pruneBackups
 import ink.inkdeck.importing.ImportFailure
 import ink.inkdeck.importing.StagedPackage
@@ -26,6 +27,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.UUID
 
 /** 顶层页面。放在 ViewModel 里，转屏/改字号等配置变更不会把用户踢回首页。 */
 enum class Screen {
@@ -52,6 +54,8 @@ sealed interface BackupUiState {
     data class BackupDone(val name: String) : BackupUiState
     data class Exporting(val kind: BackupKind) : BackupUiState
     data class ExportDone(val kind: BackupKind, val name: String, val cards: Int) : BackupUiState
+    data object Restoring : BackupUiState
+    data class Restored(val name: String) : BackupUiState
     data class Failed(val message: String, val autoBackup: Boolean = false) : BackupUiState
 }
 
@@ -110,6 +114,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private var backupJob: Job? = null
     private var exportJob: Job? = null
+    private var restoreJob: Job? = null
+
+    private fun backupWorkActive(): Boolean =
+        backupJob?.isActive == true || exportJob?.isActive == true || restoreJob?.isActive == true
 
     val importBusy: Boolean
         get() = importState is ImportUiState.Copying ||
@@ -207,7 +215,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             refreshBackupSummary()
             return
         }
-        if (backupJob?.isActive == true || exportJob?.isActive == true) return
+        if (backupWorkActive()) return
         backupJob = viewModelScope.launch {
             backupState = BackupUiState.BackingUp
             val store = app.backupStore
@@ -240,7 +248,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     /** 手动立即备份（同样保留最近 5 份）。 */
     fun backupNow() {
-        if (backupJob?.isActive == true || exportJob?.isActive == true) return
+        if (backupWorkActive()) return
         backupJob = viewModelScope.launch {
             backupState = BackupUiState.BackingUp
             val store = app.backupStore
@@ -272,7 +280,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
      * 后端调用与文件拷贝都不在主线程。用户可离开备份页去复习，Job 在 ViewModel 上继续。
      */
     fun startExport(kind: BackupKind, uri: Uri) {
-        if (exportJob?.isActive == true || backupJob?.isActive == true) return
+        if (backupWorkActive()) return
         exportJob = viewModelScope.launch {
             backupState = BackupUiState.Exporting(kind)
             val name = exportFileName(kind)
@@ -305,6 +313,85 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 temp.delete()
             }
         }
+    }
+
+    /** 从本机备份文件恢复整库；恢复前自动导出一份当前库（含媒体）作为安全备份。 */
+    fun restoreFromFile(file: File) {
+        if (backupWorkActive()) return
+        restoreJob = viewModelScope.launch {
+            backupState = BackupUiState.Restoring
+            try {
+                withContext(Dispatchers.IO) { restoreInternal(file) }
+                backupState = BackupUiState.Restored(file.name)
+            } catch (cancelled: CancellationException) {
+                backupState = BackupUiState.Idle
+                throw cancelled
+            } catch (error: Exception) {
+                backupState = BackupUiState.Failed(error.message ?: error::class.simpleName.orEmpty())
+            }
+        }
+    }
+
+    /** 从 SAF 选中的外部 .colpkg 恢复；先复制到私有 cache 再走同一恢复流程。 */
+    fun restoreFromUri(uri: Uri) {
+        if (backupWorkActive()) return
+        restoreJob = viewModelScope.launch {
+            backupState = BackupUiState.Restoring
+            val temp = File(app.cacheDir, "restore-${UUID.randomUUID()}.colpkg")
+            try {
+                withContext(Dispatchers.IO) {
+                    val input = app.contentResolver.openInputStream(uri)
+                        ?: error("cannot open restore file")
+                    input.use { source ->
+                        temp.outputStream().use { sink -> source.copyTo(sink) }
+                    }
+                    restoreInternal(temp)
+                }
+                backupState = BackupUiState.Restored(uri.lastPathSegment ?: "backup.colpkg")
+            } catch (cancelled: CancellationException) {
+                backupState = BackupUiState.Idle
+                throw cancelled
+            } catch (error: Exception) {
+                backupState = BackupUiState.Failed(error.message ?: error::class.simpleName.orEmpty())
+            } finally {
+                temp.delete()
+            }
+        }
+    }
+
+    private suspend fun restoreInternal(file: File) {
+        if (!isValidColpkg(file)) error("invalid backup package")
+        val safetyDir = File(app.filesDir, "safety").apply { mkdirs() }
+        val safety = File(safetyDir, "safety-${System.currentTimeMillis()}.colpkg")
+        // 先导出当前库（含媒体）；失败则不动当前集合。
+        repository.exportColpkg(safety.absolutePath)
+        try {
+            repository.restoreColpkg(file.absolutePath)
+        } catch (error: Exception) {
+            // 上游先写临时集合并原子替换，失败时旧集合通常仍在；这里再做一次回退兜底。
+            runCatching { repository.restoreColpkg(safety.absolutePath) }
+            throw error
+        }
+        pruneSafety(safetyDir)
+        app.reviewSession.clear()
+        app.reviewEngine.reset()
+        withContext(Dispatchers.Main.immediate) {
+            deck = null
+            cardId = null
+            optionsDeck = null
+            cardPage = 1
+            deckPage = 1
+            refreshBackupSummary()
+            screen = Screen.DECKS
+        }
+    }
+
+    private fun pruneSafety(dir: File) {
+        dir.listFiles()
+            ?.filter { it.isFile && it.name.startsWith("safety-") && it.name.endsWith(".colpkg") }
+            ?.sortedByDescending { it.name }
+            ?.drop(2)
+            ?.forEach { it.delete() }
     }
 
     fun openImport(uri: Uri? = null) {

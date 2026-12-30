@@ -305,6 +305,28 @@ class FeatureBackendTest {
     }
 
     @Test
+    fun restoreColpkgReplacesCollectionAndKeepsMedia() = runBlocking {
+        val out = File(workDir, "restore-source.colpkg")
+        val repo = AnkiRepository(context, File(workDir, "restore-src"))
+        try {
+            val seed = repo.seedNotes(count = 2, media = true)
+            repo.exportColpkg(out.absolutePath)
+            assertTrue("应生成可恢复的 colpkg", isValidColpkg(out))
+
+            // 导出后再加一张卡，恢复应回到导出时的 2 张。
+            repo.seedNotes(count = 1)
+            assertEquals(3, repo.cardCount())
+
+            repo.restoreColpkg(out.absolutePath)
+            assertEquals("恢复后应回到备份时的卡片数", 2, repo.cardCount())
+            assertNotNull("恢复后媒体应仍在", repo.mediaFile(seed.mediaName!!))
+            assertTrue("恢复后集合应可继续取队列", repo.reviewQueue(limit = 1).cards.isNotEmpty())
+        } finally {
+            repo.close()
+        }
+    }
+
+    @Test
     fun createBackupWritesColpkgToFolder() = runBlocking {
         val repo = AnkiRepository(context, File(workDir, "backup-src"))
         try {

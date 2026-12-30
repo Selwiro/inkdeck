@@ -7,6 +7,7 @@ import java.time.LocalDate
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.zip.ZipFile
 
 /** 导出类型：单牌组 .apkg 与整库 .colpkg。 */
 enum class BackupKind(val prefix: String, val extension: String) {
@@ -89,4 +90,18 @@ class BackupStore(
         const val MAX_BACKUPS = 5
         private const val KEY_LAST_DATE = "last_success_date"
     }
+}
+
+/** 只做容器级校验；真正的 schema/完整性检查由上游 ImportCollectionPackage 完成。 */
+fun isValidColpkg(file: File): Boolean {
+    if (!file.isFile || file.length() == 0L) return false
+    return runCatching {
+        ZipFile(file).use { zip ->
+            zip.entries().asSequence().any { entry ->
+                entry.name == "collection.anki2" ||
+                    entry.name == "collection.anki21" ||
+                    entry.name == "collection.anki21b"
+            }
+        }
+    }.getOrDefault(false)
 }

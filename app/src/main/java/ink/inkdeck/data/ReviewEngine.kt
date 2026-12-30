@@ -264,6 +264,17 @@ class ReviewEngine(
         }
     }
 
+    /** 集合被整体替换（恢复备份）后清空页面状态与本地 undo。 */
+    fun reset() {
+        generation++
+        activeDeck = null
+        dayKey = null
+        state = ReviewUiState.Loading
+        session.clearUndo()
+        canUndo = false
+        summary = session.summary()
+    }
+
     private suspend fun loadNextLocked(token: Int, deckId: Long, committed: Boolean) {
         if (token != generation) return
         if (!committed) state = ReviewUiState.Loading
