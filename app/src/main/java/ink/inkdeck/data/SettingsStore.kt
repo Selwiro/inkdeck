@@ -13,10 +13,13 @@ import androidx.core.content.edit
  * 字号有两种来源：用户手动选过的档位优先；没选过时用 [deviceDefaultFontSizeSp]，
  * 由 MainActivity 按窗口宽度档位写入（小屏 18 / 中屏 22 / 大屏与超大屏 26）。
  */
-class SettingsStore(context: Context) {
+class SettingsStore(
+    context: Context,
+    preferencesName: String = "inkdeck_settings",
+) {
 
     private val prefs = context.applicationContext
-        .getSharedPreferences("inkdeck_settings", Context.MODE_PRIVATE)
+        .getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
 
     /** 用户手动选过的字号；没有选过时为 [NO_CHOICE]。 */
     private var chosenFontSizeSp by mutableIntStateOf(prefs.getInt(KEY_FONT_SIZE, NO_CHOICE))
@@ -37,6 +40,10 @@ class SettingsStore(context: Context) {
     var languageTag by mutableStateOf(
         prefs.getString(AppLocale.KEY_LANGUAGE, AppLocale.SYSTEM) ?: AppLocale.SYSTEM,
     )
+        private set
+
+    /** 进入卡片问题面/答案面时是否自动播放 `[sound:]`（默认开，可在设置页关闭并持久化）。 */
+    var audioAutoplay by mutableStateOf(prefs.getBoolean(KEY_AUDIO_AUTOPLAY, true))
         private set
 
     /** 是否比本机默认字号更大（用于需要按字号降密度的版式）。 */
@@ -79,6 +86,11 @@ class SettingsStore(context: Context) {
         prefs.edit { putInt(KEY_CONTRAST, normalized) }
     }
 
+    fun updateAudioAutoplay(enabled: Boolean) {
+        audioAutoplay = enabled
+        prefs.edit { putBoolean(KEY_AUDIO_AUTOPLAY, enabled) }
+    }
+
     companion object {
         /** 三档字号（验收要求 18/22/26sp）。 */
         val FONT_SIZES = listOf(18, 22, 26)
@@ -89,5 +101,6 @@ class SettingsStore(context: Context) {
         private const val NO_CHOICE = -1
         private const val KEY_FONT_SIZE = "font_size_sp"
         private const val KEY_CONTRAST = "contrast"
+        private const val KEY_AUDIO_AUTOPLAY = "audio_autoplay"
     }
 }

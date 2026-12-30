@@ -9,6 +9,7 @@ import ink.inkdeck.rslib.addNum
 import ink.inkdeck.rslib.bool
 import ink.inkdeck.rslib.putBool
 import ink.inkdeck.rslib.enumName
+import ink.inkdeck.rslib.floats
 import ink.inkdeck.rslib.int
 import ink.inkdeck.rslib.num
 import ink.inkdeck.rslib.nums
@@ -22,6 +23,7 @@ import ink.inkdeck.rslib.sub
 import ink.inkdeck.rslib.subs
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.CancellationException
 import java.io.Closeable
 import java.io.File
 import java.util.concurrent.Executors
@@ -186,8 +188,17 @@ class AnkiRepository(
                 .build(),
             "anki.card_rendering.RenderCardResponse",
         )
-        val questionHtml = response.subs("question_nodes").joinToString("") { it.str("text") }
-        val answerHtml = response.subs("answer_nodes").joinToString("") { it.str("text") }
+        val rawQuestion = response.subs("question_nodes").joinToString("") { it.str("text") }
+        val rawAnswer = response.subs("answer_nodes").joinToString("") { it.str("text") }
+        // T039：把 [latex]/[$]/[$$] 换成 latex-<sha1>.png|svg，并记录文件名→公式源码。
+        // 用笔记类型自己的 latex_svg 开关决定扩展名，与 Anki 桌面/导出的媒体命名一致。
+        val useSvg = response.bool("latex_svg")
+        val latexSources = linkedMapOf<String, String>()
+        val questionHtml = extractLatexInBackend(rawQuestion, useSvg, latexSources)
+        val answerHtml = extractLatexInBackend(rawAnswer, useSvg, latexSources)
+        latexSources.forEach { (name, _) ->
+            LatexSupport.alternateName(name)?.let { alt -> latexSources.putIfAbsent(alt, latexSources.getValue(name)) }
+        }
         return RenderedCard(
             cardId = cardId,
             questionHtml = questionHtml,
@@ -198,7 +209,39 @@ class AnkiRepository(
             questionSounds = htmlSounds(questionHtml),
             answerSounds = htmlSounds(answerHtml),
             broken = isBrokenCard(questionHtml, answerHtml),
+            latexSources = latexSources,
         )
+    }
+
+    /**
+     * 调 `CardRenderingService.ExtractLatex` 处理一段渲染后的 HTML；
+     * 返回替换后的 HTML，并把文件名→源码写入 [sources]。后端出错时保留原 HTML。
+     */
+    private fun AnkiBackend.extractLatexInBackend(
+        html: String,
+        svg: Boolean,
+        sources: MutableMap<String, String>,
+    ): String {
+        if (html.isBlank()) return html
+        return runCatching {
+            val response = callDecoding(
+                "CardRenderingService",
+                "ExtractLatex",
+                Proto.builder("anki.card_rendering.ExtractLatexRequest")
+                    .putStr("text", html)
+                    .putBool("svg", svg)
+                    .putBool("expand_clozes", false)
+                    .build(),
+                "anki.card_rendering.ExtractLatexResponse",
+            )
+            response.subs("latex").forEach { item ->
+                val filename = item.str("filename")
+                if (filename.isNotBlank()) {
+                    sources[filename] = item.str("latex_body")
+                }
+            }
+            response.str("text").ifBlank { html }
+        }.getOrElse { html }
     }
 
     /**
@@ -248,6 +291,7 @@ class AnkiRepository(
                 statesBytes = states.toByteArray(),
                 ratingLabels = labels,
                 broken = rendered.broken,
+                latexSources = rendered.latexSources,
             )
         }
         ReviewQueue(
@@ -333,6 +377,68 @@ class AnkiRepository(
 
     /** 整个集合的卡片数（含子牌组）。 */
     suspend fun cardCount(): Int = deckTree().totalInDeck
+
+    // ---- T038 牌组选项（只读） ----
+
+    /**
+     * 读取牌组的只读选项：`GetDeckConfigsForUpdate` 找当前配置 id 与 FSRS 开关，
+     * 再用 `GetDeckConfig` 取配置；映射为 [DeckOptions]。只读，绝不调用任何更新接口。
+     *
+     * 后端异常时不抛给界面：返回全占位模型 + `error` 文案（页面仍完整可读、可重试）。
+     */
+    suspend fun deckOptions(deckId: Long, deckName: String): DeckOptions = withBackend {
+        try {
+            val update = callDecoding(
+                "DeckConfigService",
+                "GetDeckConfigsForUpdate",
+                Proto.builder("anki.decks.DeckId").putNum("did", deckId).build(),
+                "anki.deck_config.DeckConfigsForUpdate",
+            )
+            val current = update.sub("current_deck")
+            val configId = current?.num("config_id") ?: 0L
+            val fsrs = update.bool("fsrs")
+            var errorMessage: String? = null
+            val raw = if (configId != 0L) {
+                try {
+                    val config = callDecoding(
+                        "DeckConfigService",
+                        "GetDeckConfig",
+                        Proto.builder("anki.deck_config.DeckConfigId")
+                            .putNum("dcid", configId)
+                            .build(),
+                        "anki.deck_config.DeckConfig",
+                    ).sub("config")
+                    config?.let(::rawDeckConfig)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    errorMessage = failure.message ?: failure::class.simpleName.orEmpty()
+                    null
+                }
+            } else {
+                errorMessage = "deck config id missing"
+                null
+            }
+            DeckOptionsMapper.map(deckName, raw, fsrs, errorMessage)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            DeckOptions.empty(deckName, error.message ?: error::class.simpleName.orEmpty())
+        }
+    }
+
+    /** `anki.deck_config.DeckConfig.Config` → 原始值；标量按 proto3 默认值读取。 */
+    private fun rawDeckConfig(cfg: DynamicMessage): DeckConfigRaw = DeckConfigRaw(
+        newPerDay = cfg.int("new_per_day"),
+        reviewsPerDay = cfg.int("reviews_per_day"),
+        learnSteps = cfg.floats("learn_steps"),
+        relearnSteps = cfg.floats("relearn_steps"),
+        graduatingGoodDays = cfg.int("graduating_interval_good"),
+        graduatingEasyDays = cfg.int("graduating_interval_easy"),
+        maximumIntervalDays = cfg.int("maximum_review_interval"),
+        leechThreshold = cfg.int("leech_threshold"),
+        leechActionName = cfg.enumName("leech_action"),
+    )
 
     /**
      * 导入 .apkg。整个导入在上游是一个 SQLite 事务：失败或被 Abort 时自动回滚，
@@ -556,6 +662,54 @@ class AnkiRepository(
         cardIds.forEach { request.addNum("cids", it) }
         call("SchedulerService", "RestoreBuriedAndSuspendedCards", request.build())
         Unit
+    }
+
+    // ---- T043 搜索与卡片浏览器 ----
+
+    /**
+     * 用 rslib 的搜索语法检索卡片并按页返回。后端 `SearchCards` 一次返回全部 id
+     * （接口没有 limit 参数），这里只按窗口取当前页的卡片/笔记详情，界面不持有全量结果。
+     * 语法错误由后端抛 `RslibException(SEARCH_ERROR)`，由界面给出明确报错。
+     */
+    suspend fun searchCards(query: String, page: Int, pageSize: Int): SearchPage = withBackend {
+        val ids = callDecoding(
+            "SearchService",
+            "SearchCards",
+            Proto.builder("anki.search.SearchRequest")
+                .putStr("search", query)
+                .build(),
+            "anki.search.SearchResponse",
+        ).nums("ids")
+        val window = SearchSupport.window(ids.size, page, pageSize)
+        val deckNames = deckTreeInBackend().flatten().associate { it.id to it.fullName }
+        val raw = ids.subList(window.from, window.to).map { cardId ->
+            val card = callDecoding(
+                "CardsService",
+                "GetCard",
+                Proto.builder("anki.cards.CardId").putNum("cid", cardId).build(),
+                "anki.cards.Card",
+            )
+            val noteId = card.num("note_id")
+            val note = callDecoding(
+                "NotesService",
+                "GetNote",
+                Proto.builder("anki.notes.NoteId").putNum("nid", noteId).build(),
+                "anki.notes.Note",
+            )
+            SearchRawCard(
+                cardId = cardId,
+                noteId = noteId,
+                deckId = card.num("deck_id"),
+                suspended = card.int("queue") == -1,
+                firstFieldHtml = note.strs("fields").firstOrNull().orEmpty(),
+            )
+        }
+        SearchPage(
+            rows = SearchCardsMapper.toRows(raw, deckNames),
+            page = window.page,
+            pageCount = window.pageCount,
+            total = ids.size,
+        )
     }
 
     /** collection.media 里的文件数（不含 media.db2），用于导入结果提示与验收。 */

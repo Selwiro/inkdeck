@@ -28,6 +28,7 @@ import ink.inkdeck.ui.AboutScreen
 import ink.inkdeck.ui.BackupScreen
 import ink.inkdeck.ui.CardDetailScreen
 import ink.inkdeck.ui.CardListScreen
+import ink.inkdeck.ui.DeckOptionsScreen
 import ink.inkdeck.ui.DeckListScreen
 import ink.inkdeck.ui.FullRefreshFlash
 import ink.inkdeck.ui.FullRefresher
@@ -37,6 +38,7 @@ import ink.inkdeck.ui.InkNavBar
 import ink.inkdeck.ui.InkTab
 import ink.inkdeck.ui.InkTheme
 import ink.inkdeck.ui.ReviewScreen
+import ink.inkdeck.ui.SearchScreen
 import ink.inkdeck.ui.SettingsScreen
 import ink.inkdeck.ui.StatsScreen
 import ink.inkdeck.ui.SuspendedScreen
@@ -109,6 +111,8 @@ class MainActivity : ComponentActivity() {
                                 page = viewModel.deckPage,
                                 onPageChange = { viewModel.deckPage = it },
                                 onOpenDeck = viewModel::openDeck,
+                                onOpenDeckOptions = viewModel::openDeckOptions,
+                                onOpenSearch = viewModel::openSearch,
                                 onImport = { viewModel.openImport() },
                             )
 
@@ -135,6 +139,7 @@ class MainActivity : ComponentActivity() {
                                         repository = app.repository,
                                         cardId = cardId,
                                         deckName = deck.leafName,
+                                        audioAutoplay = settings.audioAutoplay,
                                         onBack = viewModel::openCards,
                                     )
                                 }
@@ -148,6 +153,7 @@ class MainActivity : ComponentActivity() {
                                         repository = app.repository,
                                         sessionStore = app.reviewSession,
                                         deck = deck,
+                                        audioAutoplay = settings.audioAutoplay,
                                         onExit = viewModel::openDecks,
                                         onBrowseCards = viewModel::openCards,
                                     )
@@ -191,6 +197,26 @@ class MainActivity : ComponentActivity() {
                             )
 
                             Screen.ABOUT -> AboutScreen(onBack = viewModel::back)
+
+                            Screen.DECK_OPTIONS -> {
+                                val optionsDeck = viewModel.optionsDeck
+                                if (optionsDeck == null) {
+                                    LaunchedEffect(Unit) { viewModel.back() }
+                                } else {
+                                    DeckOptionsScreen(
+                                        repository = app.repository,
+                                        deck = optionsDeck,
+                                        onBack = viewModel::back,
+                                    )
+                                }
+                            }
+
+                            Screen.SEARCH -> SearchScreen(
+                                repository = app.repository,
+                                audioAutoplay = settings.audioAutoplay,
+                                onOpenSuspended = viewModel::openSuspended,
+                                onBack = viewModel::back,
+                            )
                         }
                     }
 

@@ -133,3 +133,36 @@ CSS 规则匹配用了 `([^{}]+)\{([^}]*)}`，JVM 的 `java.util.regex` 接受�
 4. `<script>` 一律丢弃，依赖 JS 的交互（如 `toggleTrans()` 切换中英对照）不生效。
 5. 自定义字体（`@font-face`）不支持，统一用系统字体。
 6. 巨长卡片（>5000 字）未压测，解析在首次渲染时做一次并缓存。
+
+## LaTeX 公式：已有图片与缺图降级（T039）
+
+实测：2026-12-30，AVD `milenote`（API 34，1080×2400），`FeatureBackendTest.renderCardExtractsLatexAndMapsFormulaSource`；
+`LatexSupportTest`（JVM）。真机尚未复测。
+
+流程：
+
+1. `AnkiRepository.renderCardInBackend` 拿到 `RenderExistingCard` 的问题/答案 HTML 后，分别调用
+   `CardRenderingService.ExtractLatex(text, svg=response.latex_svg, expand_clozes=false)`。
+2. 后端把 `[latex]…[/latex]`、`[$]…[/$]`、`[$$]…[/$$]` 替换为 `<img src="latex-<sha1>.png|svg">`，
+   并返回 `filename → latex_body` 清单；`RenderedCard.latexSources` / `ReviewCard.latexSources`
+   把清单带到复习页与卡片浏览页（同时登记 png↔svg 的互换名，见 `data/LatexSupport.kt`）。
+3. `MediaImage` 先找 `collection.media` 里的同名文件（png 找不到时再试同 hash 的另一扩展名）；
+   找到 PNG 就按既有图片解码显示；文件缺失时对公式图片**不显示「缺图」**，改为：
+   - 等宽字体显示公式源码（`latexSources` 中按文件名/互换名查 `latex_body`）；
+   - 下方 14sp 标注「公式未渲染」（中/英/繁三语）。
+4. 文件名不符合 `latex-<hex>.png|svg` 的普通图片仍走原有「（缺图：名字） / 无法解码」文案。
+
+已验证：
+
+- 手工种入 `x^2`（media 有 `latex-<sha1(x^2)>.png`，内容为可解码的公式图片）与 `z^3`（无媒体）两张笔记：
+  26sp 复习页第一张正常显示公式图片；第二张显示 `z^3`（等宽）+「公式未渲染」，没有「缺图」。
+- rslib instrumentation：`[latex]x^2 + y^2[/latex]` 的渲染 HTML 包含
+  `latex-<sha1>.png` 且不再含 `[latex]`；`latexSources` 同时含 png 与 svg 两个 key、源码为 `x^2 + y^2`。
+
+**已知限制（按任务要求记录）**：
+
+- 行内公式（`[$]…[/$]`）当前按块级图片显示，不参与行内文字基线排版；这是 T039 的明确限制，
+  行内排版可行性由 T040 spike 验证。
+- 当前图片解码器（`BitmapFactory`）只能解码位图。若牌组只提供 `.svg` 公式文件，会走源码降级并标注
+  「公式未渲染」，不误报缺图；SVG 栅格化/本地渲染依赖后续可行性任务，T039 不引入新依赖。
+- `ExtractLatex` 失败时保留原 HTML（公式占位会按普通文本显示），不让整张卡渲染失败。

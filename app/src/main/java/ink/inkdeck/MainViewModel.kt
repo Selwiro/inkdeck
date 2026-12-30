@@ -30,7 +30,7 @@ import java.io.File
 /** 顶层页面。放在 ViewModel 里，转屏/改字号等配置变更不会把用户踢回首页。 */
 enum class Screen {
     DECKS, CARDS, CARD, REVIEW, IMPORT, STATS, SETTINGS,
-    BACKUP, SUSPENDED, ABOUT,
+    BACKUP, SUSPENDED, ABOUT, DECK_OPTIONS, SEARCH,
 }
 
 /** 导入页状态。 */
@@ -72,6 +72,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     var deck by mutableStateOf<DeckNode?>(null)
         private set
 
+    /** 只读牌组选项页的目标牌组（不改变学习页的当前牌组）。 */
+    var optionsDeck by mutableStateOf<DeckNode?>(null)
+        private set
+
     var cardId by mutableStateOf<Long?>(null)
         private set
 
@@ -90,6 +94,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private var importJob: Job? = null
 
+    /** 暂停卡片页的返回目标（可能从统计页或搜索页进入）。 */
+    private var suspendedReturn by mutableStateOf(Screen.STATS)
+
     var backupState by mutableStateOf<BackupUiState>(BackupUiState.Idle)
         private set
 
@@ -106,6 +113,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         deck = value
         cardPage = 1
         screen = Screen.REVIEW
+    }
+
+    fun openDeckOptions(value: DeckNode) {
+        optionsDeck = value
+        screen = Screen.DECK_OPTIONS
+    }
+
+    fun openSearch() {
+        screen = Screen.SEARCH
     }
 
     fun openCards() {
@@ -129,7 +145,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             Screen.SETTINGS -> Screen.DECKS
             Screen.BACKUP -> Screen.SETTINGS
             Screen.ABOUT -> Screen.SETTINGS
-            Screen.SUSPENDED -> Screen.STATS
+            Screen.SUSPENDED -> suspendedReturn
+            Screen.DECK_OPTIONS -> Screen.DECKS
+            Screen.SEARCH -> Screen.DECKS
             // 导入/复制进行中不允许用返回键离开。
             Screen.IMPORT -> if (importBusy) screen else Screen.DECKS
             Screen.STATS -> Screen.DECKS
@@ -161,6 +179,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun openSuspended() {
         // 暂停卡片页会调用 Restore… 写操作，同样清空本地撤销历史。
         app.reviewSession.clearUndo()
+        if (screen != Screen.SUSPENDED) suspendedReturn = screen
         screen = Screen.SUSPENDED
     }
 

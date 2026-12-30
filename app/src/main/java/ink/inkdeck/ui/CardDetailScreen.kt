@@ -13,6 +13,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
@@ -37,8 +38,10 @@ fun CardDetailScreen(
     repository: AnkiRepository,
     cardId: Long,
     deckName: String,
+    audioAutoplay: Boolean,
     onBack: () -> Unit,
 ) {
+    val context = LocalContext.current
     var card by remember { mutableStateOf<RenderedCard?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var showAnswer by rememberSaveable { mutableStateOf(false) }
@@ -55,6 +58,18 @@ fun CardDetailScreen(
         HardwareKeys.onVolumeDown = null
         HardwareKeys.onVolumeUp = null
         onDispose { }
+    }
+
+    LaunchedEffect(card?.cardId, showAnswer, audioAutoplay) {
+        SoundPlayer.stop()
+        val rendered = card
+        if (audioAutoplay && rendered != null && !rendered.broken) {
+            val names = if (showAnswer) rendered.answerSounds else rendered.questionSounds
+            if (names.isNotEmpty()) playSounds(context, repository, names)
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose { SoundPlayer.stop() }
     }
 
     InkPageScaffold(
@@ -120,6 +135,7 @@ fun CardDetailScreen(
                         css = rendered.css,
                         repository = repository,
                         bodySizeSp = LocalInkBodySize.current.value,
+                        latexSources = rendered.latexSources,
                     )
                 }
             }

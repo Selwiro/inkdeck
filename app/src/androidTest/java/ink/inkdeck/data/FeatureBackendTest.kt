@@ -5,6 +5,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import ink.inkdeck.rslib.AnkiBackend
 import ink.inkdeck.rslib.Proto
+import ink.inkdeck.rslib.addNum
 import ink.inkdeck.rslib.addStr
 import ink.inkdeck.rslib.int
 import ink.inkdeck.rslib.num
@@ -66,6 +67,7 @@ class FeatureBackendTest {
         count: Int,
         media: Boolean = false,
         twoCardNote: Boolean = false,
+        firstField: String? = null,
     ): Seed = withBackend {
         val tree = callDecoding(
             "DecksService",
@@ -118,7 +120,7 @@ class FeatureBackendTest {
             val noteBuilder = Proto.builder("anki.notes.Note").putNum("notetype_id", notetypeId)
             for (field in 0 until fieldCount) {
                 val text = when (field) {
-                    0 -> "Question ${index + 1}" + (storedMedia?.let { " <img src=\"$it\">" } ?: "")
+                    0 -> firstField ?: ("Question ${index + 1}" + (storedMedia?.let { " <img src=\"$it\">" } ?: ""))
                     1 -> "Answer ${index + 1}"
                     else -> "Field ${field + 1} ${index + 1}"
                 }
@@ -340,6 +342,116 @@ class FeatureBackendTest {
         assertFalse("重启后当日仍不应重复备份", reopened.dueToday(day))
         assertTrue("次日应重新触发", reopened.dueToday(day.plusDays(1)))
         context.getSharedPreferences(prefsName, Context.MODE_PRIVATE).edit().clear().commit()
+    }
+
+    // ---- T034 ----
+
+    // ---- T043 ----
+
+    @Test
+    fun searchCardsSupportsKeywordDeckTagAndSuspendedQueries() = runBlocking {
+        val repo = AnkiRepository(context, File(workDir, "search"))
+        try {
+            val seed = repo.seedNotes(count = 3)
+            // 给第一条笔记打上 leech 标签，验证 tag: 查询。
+            repo.withBackend {
+                call(
+                    "TagsService",
+                    "AddNoteTags",
+                    Proto.builder("anki.tags.NoteIdsAndTagsRequest")
+                        .addNum("note_ids", seed.noteIds.first())
+                        .putStr("tags", "leech important")
+                        .build(),
+                )
+            }
+            val suspendedId = seed.cardIds.last()
+            repo.suspendCard(suspendedId)
+            val deckName = repo.deckRows().first { it.id == seed.deckId }.fullName
+
+            val keyword = repo.searchCards("Question 1", page = 1, pageSize = 10)
+            assertEquals(1, keyword.total)
+            assertEquals("Question 1", keyword.rows.single().preview)
+            assertEquals(seed.cardIds.first(), keyword.rows.single().cardId)
+
+            val byDeck = repo.searchCards("deck:\"$deckName\"", page = 1, pageSize = 10)
+            assertEquals("deck: 应匹配该牌组 3 张卡", 3, byDeck.total)
+
+            val byTag = repo.searchCards("tag:leech", page = 1, pageSize = 10)
+            assertEquals(1, byTag.total)
+            assertEquals(seed.noteIds.first(), byTag.rows.single().noteId)
+
+            val bySuspended = repo.searchCards("is:suspended", page = 1, pageSize = 10)
+            assertEquals(1, bySuspended.total)
+            assertEquals(suspendedId, bySuspended.rows.single().cardId)
+            assertTrue(bySuspended.rows.single().suspended)
+
+            // 分页：总数 3、每页 2 张 → 2 页；越界页夹回最后一页。
+            val page1 = repo.searchCards("", page = 1, pageSize = 2)
+            assertEquals(3, page1.total)
+            assertEquals(2, page1.pageCount)
+            assertEquals(2, page1.rows.size)
+            val page2 = repo.searchCards("", page = 2, pageSize = 2)
+            assertEquals(2, page2.page)
+            assertEquals(1, page2.rows.size)
+            assertEquals(2, repo.searchCards("", page = 99, pageSize = 2).page)
+
+            // 非法状态语法由后端明确报错，而不是静默返回空。
+            val invalid = runCatching { repo.searchCards("is:not_a_real_state", 1, 10) }
+            assertTrue("非法查询应报错：$invalid", invalid.isFailure)
+        } finally {
+            repo.close()
+        }
+    }
+
+    // ---- T038 ----
+
+    @Test
+    fun renderCardExtractsLatexAndMapsFormulaSource() = runBlocking {
+        val repo = AnkiRepository(context, File(workDir, "latex-extract"))
+        try {
+            val seed = repo.seedNotes(count = 1, firstField = "[latex]x^2 + y^2[/latex]")
+            val cardId = seed.cardIds.single()
+            val rendered = repo.renderCard(cardId)
+            val expectedName = "latex-" + sha1Hex("x^2 + y^2") + ".png"
+
+            assertTrue(
+                "渲染 HTML 应把 [latex] 替换为 <img>：${rendered.questionHtml}",
+                rendered.questionHtml.contains(expectedName) && !rendered.questionHtml.contains("[latex]"),
+            )
+            assertEquals("x^2 + y^2", rendered.latexSources[expectedName])
+            // png/svg 互换映射也要登记，供另一种扩展名的引用降级查源码。
+            assertEquals("x^2 + y^2", rendered.latexSources[expectedName.removeSuffix(".png") + ".svg"])
+        } finally {
+            repo.close()
+        }
+    }
+
+    private fun sha1Hex(text: String): String =
+        java.security.MessageDigest.getInstance("SHA-1")
+            .digest(text.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+
+    @Test
+    fun deckOptionsReadsDefaultDeckConfig() = runBlocking {
+        val repo = AnkiRepository(context, File(workDir, "deck-options"))
+        try {
+            val seed = repo.seedNotes(count = 1)
+            val options = repo.deckOptions(seed.deckId, "Default")
+            assertEquals(DeckScheduler.SM2, options.scheduler)
+            assertEquals(20, options.newPerDay)
+            assertEquals(200, options.reviewsPerDay)
+            assertEquals(listOf(1f, 10f), options.learnSteps)
+            assertEquals(listOf(10f), options.relearnSteps)
+            assertEquals(1, options.graduatingGoodDays)
+            assertEquals(4, options.graduatingEasyDays)
+            assertEquals(36_500, options.maximumIntervalDays)
+            assertEquals(8, options.leechThreshold)
+            // rslib 当前默认配置的 leech 动作是仅加标签（不是暂停）。
+            assertEquals(LeechAction.TAG_ONLY, options.leechAction)
+            assertEquals(null, options.error)
+        } finally {
+            repo.close()
+        }
     }
 
     // ---- T034 ----

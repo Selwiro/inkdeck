@@ -32,6 +32,8 @@ data class RenderedCard(
     val answerSounds: List<String>,
     /** 答案为空或后端给出「找不到填空」诊断：这张卡无法正常复习。 */
     val broken: Boolean = false,
+    /** 公式图片文件名 → 公式源码（来自 ExtractLatex）；缺图时用于源码降级。 */
+    val latexSources: Map<String, String> = emptyMap(),
 ) {
     val images: List<String> get() = (questionImages + answerImages).distinct()
     val sounds: List<String> get() = (questionSounds + answerSounds).distinct()
@@ -87,6 +89,8 @@ data class ReviewCard(
     val ratingLabels: List<String>,
     /** 空卡/填空缺失：不给评分按钮，改为「暂停并跳过」。 */
     val broken: Boolean = false,
+    /** 公式图片文件名 → 公式源码（来自 ExtractLatex）；缺图时用于源码降级。 */
+    val latexSources: Map<String, String> = emptyMap(),
 ) {
     val questionText: String get() = htmlToPreview(questionHtml, 4000)
     val answerText: String get() = htmlToPreview(answerHtml, 8000)

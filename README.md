@@ -4,6 +4,7 @@
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.4.21-7F52FF?logo=kotlin&logoColor=white)
 ![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-BOM%202026.09.00-4285F4?logo=jetpackcompose&logoColor=white)
 ![License](https://img.shields.io/badge/license-AGPL--3.0-blue)
+[![CI](https://github.com/Selwiro/inkdeck/actions/workflows/ci.yml/badge.svg)](https://github.com/Selwiro/inkdeck/actions/workflows/ci.yml)
 
 **简体中文** · [English](README.en.md)
 
@@ -24,6 +25,8 @@ Inkdeck is an unofficial Anki-compatible client for e-ink Android devices; not a
 - **四档评分：** 重来 / 困难 / 良好 / 容易，间隔文案由后端给出；音量下翻面或「良好」，音量上「重来」。
 - **学习操作可撤回：** 答案面（含本轮结束页）可撤销上一次评分 / 暂停 / 搁置，回到刚才那张卡的答案面并同步回退本轮小结；可搁置当前卡或同笔记其它卡，次日恢复。
 - **暂停卡片可找回：** 空卡跳过、leech 自动暂停的卡片可在统计页浏览、分页勾选并批量恢复，恢复前有确认。
+- **搜索与牌组选项：** 牌组列表长按看只读选项（GetDeckConfig：上限、步进、间隔、leech、SM-2/FSRS）；搜索页支持关键字、`deck:`、`tag:`、`is:suspended` 等 rslib 语法，分页结果点入整卡浏览。
+- **公式与音频：** 公式图片存在就显示，缺图按等宽源码 +「公式未渲染」降级（不误报缺图）；音频按问题/答案面自动播放一次（可在设置关闭），多段顺序播放，提供 48dp 重播按钮与静态失败提示。
 - **卡片媒体可用：** `.apkg` 内的图片与音频一并导入；图片等比缩放，音频用 48dp 按钮播放。
 - **导出与自动备份：** 备份页可导出当前牌组 `.apkg`（含学习进度与媒体）与整库 `.colpkg`（含媒体）；每日自动备份保留最近 5 份，显示时间与路径。
 - **关于与许可：** 关于页显示版本号、AGPL-3.0 说明、可复制的源码 / 发布地址，以及运行时第三方组件与 0.2 预留许可清单。
@@ -155,6 +158,8 @@ Debug 包只含 arm64-v8a，适合日常调试；Release 包可按 ABI 拆分，
 - **当前只做本地一期：** 没有新建 / 编辑卡片，不支持 `.colpkg` 整库导入；AnkiWeb 同步在二期。
 - **自动备份依赖打开应用：** 每天只在本应用回到前台时触发一次，没有后台定时任务；自动备份不含媒体，位于应用私有目录且只保留最近 5 份，卸载会丢失。需要连媒体一起保存或迁移时，请手动导出整库 `.colpkg`（`.apkg` 仅当前牌组）。
 - **撤销只限当前会话：** 撤销历史只在当前进程、当前牌组当天有效，重启后不能撤回更早操作；进入导入、备份与导出、暂停卡片页面会清空撤销历史。
+- **公式渲染是中间态：** 目前只显示牌组自带的公式图片；缺图时显示源码并标注「公式未渲染」。行内公式按块级图片排版，SVG 公式文件暂不能栅格化；本地 JLaTeXMath 渲染待真机可行性验证（T040/T041）。
+- **搜索分页的边界：** rslib 的 `SearchCards` 接口一次返回全部匹配 id，界面只保留当前页结果，但无法避免后端瞬时列表；大库搜索的进一步优化需要上游提供 limit/offset。
 - **渲染是子集：** 复杂模板 CSS（flex/grid、浮动、背景色、伪元素布局、`@media`）不会按原样呈现。
 - **设备覆盖有限：** 只在一台墨案 InkPad X（Android 8.1，armeabi-v7a）上完成真机验收；其他墨水屏机型、系统版本尚未逐台验证。
 - **残影未量化：** 整屏刷新清残影已由用户确认，但长翻页、多机型、不同对比度档的残影没有做量化测试。
@@ -265,7 +270,7 @@ adb shell am start -n ink.inkdeck/.MainActivity
 ./gradlew :app:testDebugUnitTest
 ```
 
-当前包含 **35 项 JVM 单元测试**（HTML/CSS 子集、卡片首字段预览、宽度档位、备份保留与命名、小结回退、暂停卡片映射、第三方许可清单等）。
+当前包含 **47 项 JVM 单元测试**（HTML/CSS 子集、卡片首字段预览、宽度档位、备份保留与命名、小结回退、暂停卡片映射、牌组选项映射、LaTeX 图片名解析、搜索分页、第三方许可清单等）。
 
 Instrumentation 测试需要模拟器或真机：
 
@@ -273,7 +278,18 @@ Instrumentation 测试需要模拟器或真机：
 ./gradlew :app:connectedDebugAndroidTest
 ```
 
-当前包含 **27 项 instrumentation 测试**（rslib 运行时通道、导入、分页浏览、复习、统计、嵌套牌组搜索，以及导出/自动备份策略、撤销、暂停卡片恢复、搁置）。
+当前包含 **31 项 instrumentation 测试**（rslib 运行时通道、导入、分页浏览、复习、统计、嵌套牌组搜索，以及导出/自动备份策略、撤销、暂停卡片恢复、搁置、牌组选项、LaTeX 提取、搜索语法与自动播放设置持久化）。
+
+### 持续集成（CI）
+
+[GitHub Actions 流水线](https://github.com/Selwiro/inkdeck/actions/workflows/ci.yml) 在 push / PR 到 `main` 时自动运行：
+
+- Ubuntu + JDK 17 + Android SDK，安装 `platforms;android-37.0` 与 `build-tools;36.0.0`；
+- 使用 `gradle/actions/setup-gradle` 缓存 Gradle 依赖；
+- 执行 `./gradlew testDebugUnitTest assembleDebug --console=plain --stacktrace`；
+- 上传 debug APK 与单元测试报告（HTML + XML）为 artifact，失败时日志可直接定位到具体任务/用例。
+
+流水线不需要任何密钥、不签名发布。注意：CI 的 debug APK 用于构建/测试校验，**不含 rslib 原生库**（`app/src/main/jniLibs/` 由本地 `rslib/build-android.sh` 生成、不入库）；需要可运行 APK 时请本地构建。模拟器 `connectedDebugAndroidTest` 作为可选步骤暂未在 CI 中启用。
 
 ### 构建 Release APK
 

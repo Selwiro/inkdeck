@@ -226,4 +226,52 @@
     <string name="about_reserved_note">Listed ahead of integration; the font choice and its license will be recorded before shipping.</string>
     <string name="about_font_license_tbd">To be recorded with the selected font</string>
     <string name="about_font_component">Bundled open-source fonts</string>
+
+    <!-- T038 Deck options (read-only) -->
+    <string name="deck_list_hint">Long-press a deck for read-only options</string>
+    <string name="deck_options_title">Deck options (read-only)</string>
+    <string name="deck_options_readonly">Read-only: deck settings are not changed.</string>
+    <string name="deck_options_scheduler">Scheduler</string>
+    <string name="deck_options_new_per_day">New cards per day</string>
+    <string name="deck_options_reviews_per_day">Reviews per day</string>
+    <string name="deck_options_learn_steps">Learning steps</string>
+    <string name="deck_options_relearn_steps">Relearning steps</string>
+    <string name="deck_options_graduating_good">Graduating interval (Good)</string>
+    <string name="deck_options_graduating_easy">Graduating interval (Easy)</string>
+    <string name="deck_options_max_interval">Maximum interval</string>
+    <string name="deck_options_leech_threshold">Leech threshold</string>
+    <string name="deck_options_leech_action">Leech action</string>
+    <string name="deck_options_leech_suspend">Suspend card</string>
+    <string name="deck_options_leech_tag_only">Tag only</string>
+    <string name="deck_options_missing">—</string>
+    <string name="deck_options_error">Read failed; showing placeholders</string>
+    <string name="deck_options_steps_value">%1$s min</string>
+    <string name="deck_options_days_value">%1$d days</string>
+
+    <!-- T039 LaTeX fallback -->
+    <string name="latex_unrendered">Formula not rendered</string>
+
+    <!-- T042 Audio autoplay & replay -->
+    <string name="settings_audio_autoplay">Auto-play audio</string>
+    <string name="settings_audio_autoplay_state">Auto-play audio: %1$s</string>
+    <string name="audio_on">On</string>
+    <string name="audio_off">Off</string>
+    <string name="audio_replay">Replay audio</string>
+    <string name="audio_play_failed">Could not play audio: %1$s</string>
+
+    <!-- T043 Search & card browser -->
+    <string name="search_title">Search cards</string>
+    <string name="search_entry">Search</string>
+    <string name="search_placeholder">keyword / deck:Name / tag:name / is:suspended</string>
+    <string name="search_hint">Uses rslib search syntax: keywords, deck:, tag:, is:suspended, is:new, is:due and more.</string>
+    <string name="search_preset_suspended">Suspended</string>
+    <string name="search_preset_leech">Leech (tag:leech)</string>
+    <string name="search_need_query">Enter a search query</string>
+    <string name="search_invalid">Invalid query: %1$s</string>
+    <string name="search_failed">Search failed: %1$s</string>
+    <string name="search_empty_title">No matching cards</string>
+    <string name="search_empty_hint">Try another keyword or check the deck: / tag: names.</string>
+    <string name="search_total">%1$d cards</string>
+    <string name="search_suspended_tag">suspended</string>
+    <string name="search_loading">Searching…</string>
 </resources>

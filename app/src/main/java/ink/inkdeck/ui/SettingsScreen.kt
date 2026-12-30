@@ -171,6 +171,16 @@ private fun MoreSettings(
         modifier = Modifier.fillMaxWidth(),
     )
 
+    Spacer(Modifier.height(inkDp(12.dp)))
+    InkOutlineButton(
+        label = stringResource(
+            R.string.settings_audio_autoplay_state,
+            stringResource(if (settings.audioAutoplay) R.string.audio_on else R.string.audio_off),
+        ),
+        onClick = { settings.updateAudioAutoplay(!settings.audioAutoplay) },
+        modifier = Modifier.fillMaxWidth(),
+    )
+
     Spacer(Modifier.height(inkDp(20.dp)))
     InkSectionTitle(stringResource(R.string.settings_more))
     Spacer(Modifier.height(inkDp(8.dp)))

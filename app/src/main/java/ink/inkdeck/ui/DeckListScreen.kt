@@ -36,6 +36,8 @@ fun DeckListScreen(
     page: Int,
     onPageChange: (Int) -> Unit,
     onOpenDeck: (DeckNode) -> Unit,
+    onOpenDeckOptions: (DeckNode) -> Unit,
+    onOpenSearch: () -> Unit,
     onImport: () -> Unit,
 ) {
     var decks by remember { mutableStateOf<List<DeckNode>?>(null) }
@@ -97,7 +99,21 @@ fun DeckListScreen(
         }
     }
 
-    InkPageScaffold(title = stringResource(R.string.app_name)) {
+    InkPageScaffold(
+        title = stringResource(R.string.app_name),
+        subtitle = if (!allDecks.isNullOrEmpty()) {
+            stringResource(R.string.deck_list_hint)
+        } else {
+            null
+        },
+        trailing = {
+            InkTouchText(
+                label = stringResource(R.string.search_entry),
+                onClick = onOpenSearch,
+                textSize = 16.sp,
+            )
+        },
+    ) {
         when {
             error != null -> {
                 Spacer(Modifier.height(20.dp))
@@ -125,7 +141,11 @@ fun DeckListScreen(
             else -> {
                 Spacer(Modifier.height(inkDp(4.dp)))
                 visible.forEach { deck ->
-                    DeckRow(deck = deck, onClick = { onOpenDeck(deck) })
+                    DeckRow(
+                        deck = deck,
+                        onClick = { onOpenDeck(deck) },
+                        onLongClick = { onOpenDeckOptions(deck) },
+                    )
                 }
                 Spacer(Modifier.weight(1f))
                 PagerBar(
@@ -140,8 +160,8 @@ fun DeckListScreen(
 }
 
 @Composable
-private fun DeckRow(deck: DeckNode, onClick: () -> Unit) {
-    InkListRow(onClick = onClick) {
+private fun DeckRow(deck: DeckNode, onClick: () -> Unit, onLongClick: () -> Unit) {
+    InkListRow(onClick = onClick, onLongClick = onLongClick) {
         Spacer(Modifier.width(inkDp((deck.level.coerceAtMost(3) * 16).dp)))
         Column(modifier = Modifier.weight(1f)) {
             InkText(

@@ -217,4 +217,52 @@
     <string name="about_reserved_note">以下条目在接入前预留；字体选型与许可会在发布前登记。</string>
     <string name="about_font_license_tbd">随选定字体登记</string>
     <string name="about_font_component">内置开源字体</string>
+
+    <!-- T038 牌组选项（只读） -->
+    <string name="deck_list_hint">长按牌组查看只读选项</string>
+    <string name="deck_options_title">牌组选项（只读）</string>
+    <string name="deck_options_readonly">只读：不会修改牌组配置。</string>
+    <string name="deck_options_scheduler">当前调度器</string>
+    <string name="deck_options_new_per_day">每日新卡上限</string>
+    <string name="deck_options_reviews_per_day">每日复习上限</string>
+    <string name="deck_options_learn_steps">学习步进</string>
+    <string name="deck_options_relearn_steps">重新学习步进</string>
+    <string name="deck_options_graduating_good">毕业间隔（良好）</string>
+    <string name="deck_options_graduating_easy">毕业间隔（简单）</string>
+    <string name="deck_options_max_interval">最大间隔</string>
+    <string name="deck_options_leech_threshold">Leech 阈值</string>
+    <string name="deck_options_leech_action">Leech 动作</string>
+    <string name="deck_options_leech_suspend">暂停卡片</string>
+    <string name="deck_options_leech_tag_only">仅加标签</string>
+    <string name="deck_options_missing">—</string>
+    <string name="deck_options_error">读取失败，显示占位</string>
+    <string name="deck_options_steps_value">%1$s 分钟</string>
+    <string name="deck_options_days_value">%1$d 天</string>
+
+    <!-- T039 公式降级 -->
+    <string name="latex_unrendered">公式未渲染</string>
+
+    <!-- T042 音频自动播放与重播 -->
+    <string name="settings_audio_autoplay">自动播放音频</string>
+    <string name="settings_audio_autoplay_state">自动播放音频：%1$s</string>
+    <string name="audio_on">开</string>
+    <string name="audio_off">关</string>
+    <string name="audio_replay">重播音频</string>
+    <string name="audio_play_failed">无法播放音频：%1$s</string>
+
+    <!-- T043 搜索与卡片浏览器 -->
+    <string name="search_title">搜索卡片</string>
+    <string name="search_entry">搜索</string>
+    <string name="search_placeholder">关键字 / deck:牌组 / tag:标签 / is:suspended</string>
+    <string name="search_hint">语法与 rslib 一致：关键字、deck:、tag:、is:suspended、is:new、is:due 等。</string>
+    <string name="search_preset_suspended">暂停卡片</string>
+    <string name="search_preset_leech">Leech（tag:leech）</string>
+    <string name="search_need_query">请输入搜索内容</string>
+    <string name="search_invalid">查询语法有误：%1$s</string>
+    <string name="search_failed">搜索失败：%1$s</string>
+    <string name="search_empty_title">没有匹配的卡片</string>
+    <string name="search_empty_hint">换个关键词，或检查 deck: / tag: 的名字。</string>
+    <string name="search_total">共 %1$d 张</string>
+    <string name="search_suspended_tag">已暂停</string>
+    <string name="search_loading">正在搜索…</string>
 </resources>

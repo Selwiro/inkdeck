@@ -137,6 +137,14 @@ fun DynamicMessage.strs(name: String): List<String> {
     }
 }
 
+/** 读 repeated 浮点字段（如 DeckConfig 的 learn_steps）。空或缺失返回 null，便于区分「未配置」。 */
+fun DynamicMessage.floats(name: String): List<Float>? {
+    val fd = descriptorForType.findFieldByName(name) ?: return null
+    if (!fd.isRepeated) return null
+    val list = (getField(fd) as? List<*>)?.mapNotNull { (it as? Number)?.toFloat() } ?: return null
+    return list.takeIf { it.isNotEmpty() }
+}
+
 fun DynamicMessage.enumName(name: String): String =
     descriptorForType.findFieldByName(name)?.let {
         (getField(it) as? Descriptors.EnumValueDescriptor)?.name

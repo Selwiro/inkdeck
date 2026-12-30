@@ -29,6 +29,8 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ink.inkdeck.data.AnkiRepository
+import ink.inkdeck.data.htmlSounds
+import ink.inkdeck.ui.AudioReplayBar
 import ink.inkdeck.ui.InkText
 import ink.inkdeck.ui.LocalInkBodySize
 import ink.inkdeck.ui.LocalInkColors
@@ -47,6 +49,7 @@ fun HtmlContent(
     css: String,
     repository: AnkiRepository,
     bodySizeSp: Float,
+    latexSources: Map<String, String> = emptyMap(),
     scrollable: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
@@ -60,18 +63,22 @@ fun HtmlContent(
         )
     }
     val ink = LocalInkColors.current.ink
+    val soundNames = remember(html) { htmlSounds(html) }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
             .then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier),
     ) {
+        if (soundNames.isNotEmpty()) {
+            AudioReplayBar(repository, soundNames)
+        }
         blocks.forEach { block ->
             when (block) {
                 is RenderBlock.Paragraph -> ParagraphBlock(block, ink)
-                is RenderBlock.Group -> GroupBlock(block, repository, ink)
+                is RenderBlock.Group -> GroupBlock(block, repository, ink, latexSources)
                 is RenderBlock.Sound -> SoundButton(repository, block.name)
-                is RenderBlock.Image -> MediaImage(repository, block.name)
+                is RenderBlock.Image -> MediaImage(repository, block.name, latexSources)
                 RenderBlock.Divider -> DividerBlock(ink)
             }
         }
@@ -83,6 +90,7 @@ private fun GroupBlock(
     group: RenderBlock.Group,
     repository: AnkiRepository,
     ink: Color,
+    latexSources: Map<String, String>,
 ) {
     val style = group.style
     if (style.dividerTop) DividerBlock(ink)
@@ -105,8 +113,8 @@ private fun GroupBlock(
             group.blocks.forEach { child ->
                 when (child) {
                     is RenderBlock.Paragraph -> ParagraphBlock(child, ink)
-                    is RenderBlock.Image -> MediaImage(repository, child.name)
-                    is RenderBlock.Group -> GroupBlock(child, repository, ink)
+                    is RenderBlock.Image -> MediaImage(repository, child.name, latexSources)
+                    is RenderBlock.Group -> GroupBlock(child, repository, ink, latexSources)
                     is RenderBlock.Sound -> SoundButton(repository, child.name)
                     RenderBlock.Divider -> DividerBlock(ink)
                 }

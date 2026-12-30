@@ -22,6 +22,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
@@ -62,9 +63,11 @@ fun ReviewScreen(
     repository: AnkiRepository,
     sessionStore: ReviewSessionStore,
     deck: DeckNode,
+    audioAutoplay: Boolean,
     onExit: () -> Unit,
     onBrowseCards: () -> Unit,
 ) {
+    val context = LocalContext.current
     var state by remember { mutableStateOf<ReviewUiState>(ReviewUiState.Loading) }
     var summary by remember { mutableStateOf(sessionStore.summary()) }
     var shownAt by remember { mutableStateOf(System.currentTimeMillis()) }
@@ -218,6 +221,22 @@ fun ReviewScreen(
     }
 
     val current = state
+    val audioCard = (current as? ReviewUiState.Showing)?.takeIf { !it.card.broken }
+    LaunchedEffect(audioCard?.card?.cardId, audioCard?.answerShown, audioAutoplay) {
+        // 进卡/切到答案面时自动播放本侧音频一次；换卡、换面前先停掉上一段。
+        SoundPlayer.stop()
+        if (audioAutoplay && audioCard != null) {
+            val names = if (audioCard.answerShown) {
+                audioCard.card.answerSounds
+            } else {
+                audioCard.card.questionSounds
+            }
+            if (names.isNotEmpty()) playSounds(context, repository, names)
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose { SoundPlayer.stop() }
+    }
     val counts = (current as? ReviewUiState.Showing)?.counts
     val subtitle = if (counts != null) {
         stringResource(
@@ -333,6 +352,7 @@ fun ReviewScreen(
                         css = current.card.css,
                         repository = repository,
                         bodySizeSp = LocalInkBodySize.current.value,
+                        latexSources = current.card.latexSources,
                     )
                 }
             }

@@ -37,6 +37,10 @@
 | 导出与自动备份 | `ui/BackupScreen.kt`、`data/BackupStore.kt`、`MainViewModel`，见 [backup.md](backup.md) |
 | 复习撤销 / 搁置 | `ui/ReviewScreen.kt`、`data/ReviewSessionStore.kt`，见 [review-actions.md](review-actions.md) |
 | 暂停卡片 / 关于 / 设置与统计分页 | `ui/SuspendedScreen.kt`、`ui/AboutScreen.kt`、`ui/SettingsScreen.kt`、`ui/StatsScreen.kt`，见 [library-pages.md](library-pages.md) |
+| 牌组选项（只读） | `ui/DeckOptionsScreen.kt`、`data/DeckOptions.kt`，见 [deck-options.md](deck-options.md) |
+| LaTeX 已有图片与缺图降级（T039 中间态） | `data/LatexSupport.kt`、`data/AnkiRepository.kt`（ExtractLatex）、`ui/MediaViews.kt`，见 [card-rendering.md](card-rendering.md) 的 LaTeX 小节 |
+| 音频自动播放 / 重播 | `ui/MediaViews.kt`（SoundPlayer 队列）、`data/SettingsStore.kt`，见 [audio.md](audio.md) |
+| 搜索与卡片浏览器 | `ui/SearchScreen.kt`、`data/SearchCards.kt`，见 [search.md](search.md) |
 
 ## 尺寸基线
 
@@ -61,3 +65,4 @@
 | 2026-11-18 | AVD milenote（API 34） | debug + release | 全应用重排（顶栏/底部导航/列表分隔线/统计指标） | 模拟器看不出 | 模拟器看不出 | 18sp 与 26sp 下各页无裁切；真机观感待 T010 |
 | 2026-11-18 | AVD milenote（API 34） | debug | 默认字号按屏宽分档（T027） | 模拟器看不出 | 模拟器看不出 | 360/720/906/1280dp → 18/22/26/26sp；用户手选的字号跨重启、跨宽度保持 |
 | 2026-12-30 | AVD milenote（API 34） | debug | T033–T037 新页面（备份/暂停卡片/关于/设置与统计分页） | 模拟器看不出 | 模拟器看不出 | 18/22/26sp 逐页无裁切；备份页、设置、统计改为 2/2/3 页固定分页；学习页撤销/搁置在评分条上方 48dp 行内，26sp 不裁切 |
+| 2026-12-30 | AVD milenote（API 34） | debug | T038 牌组选项、T039 LaTeX 图片/缺图降级、T042 音频自动/重播、T043 搜索 | 模拟器看不出 | 模拟器看不出 | 18/26sp 页面完整（22 位于两者之间按同一比例）；LaTeX 图片正常显示、缺图显示等宽源码+公式未渲染；音频自动播放每面一次、重播可用、关闭后重启保持关闭；搜索分页/空结果/非法语法/暂停入口正常 |

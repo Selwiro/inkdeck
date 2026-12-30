@@ -4,6 +4,7 @@
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.4.21-7F52FF?logo=kotlin&logoColor=white)
 ![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-BOM%202026.09.00-4285F4?logo=jetpackcompose&logoColor=white)
 ![License](https://img.shields.io/badge/license-AGPL--3.0-blue)
+[![CI](https://github.com/Selwiro/inkdeck/actions/workflows/ci.yml/badge.svg)](https://github.com/Selwiro/inkdeck/actions/workflows/ci.yml)
 
 [简体中文](README.md) · **English**
 
@@ -24,6 +25,8 @@ The current 0.1.0 build runs without network access, accounts, ads or analytics,
 - **Four ratings:** Again / Hard / Good / Easy, with interval labels supplied by the backend; volume down reveals the answer or rates Good, volume up rates Again.
 - **Undoable study actions:** Undo the last rating, suspend or bury from the answer face (including the round-complete page); the app returns to that card's answer side and rolls back the round summary. Bury the current card or every card of its note; user-buried cards return the next day.
 - **Find suspended cards again:** Cards skipped as empty or auto-suspended by the leech limit can be browsed, paged, selected across pages and restored in a batch after confirmation.
+- **Search and deck options:** Long-press a deck for read-only options (GetDeckConfig: limits, steps, intervals, leech, SM-2/FSRS). The search page accepts keywords plus rslib syntax such as `deck:`, `tag:` and `is:suspended`, pages the results and opens any card in the full card viewer.
+- **Formulas and audio:** Existing formula images are shown; a missing formula image falls back to monospaced source plus "Formula not rendered" (never a misleading missing-image warning). Audio auto-plays once per question/answer side (can be disabled in Settings), plays multiple clips in order, and has a 48dp replay button with a static failure notice.
 - **Card media works:** images and audio inside `.apkg` are imported; images scale proportionally and audio gets a 48dp play button.
 - **Export and automatic backup:** Export the current deck as `.apkg` (with study progress and media) or the whole collection as `.colpkg` (with media); a daily automatic backup keeps the newest 5 copies and shows its time and path.
 - **About and licenses:** The About page shows the version, the AGPL-3.0 notice, copyable source/release addresses and the list of runtime third-party components plus licenses reserved for 0.2.
@@ -155,6 +158,8 @@ In-app export and automatic backup are available, but automatic backups exclude 
 - **Local phase 1 only:** no card creation or editing, no `.colpkg` library import; AnkiWeb sync is phase 2.
 - **Automatic backup needs the app open:** It runs once when the app returns to the foreground; there is no background scheduler. Automatic backups exclude media, live in app-private storage and keep only the newest 5, so uninstalling loses them. To keep media too, manually export the whole collection as `.colpkg` (`.apkg` covers only the current deck).
 - **Undo is session-scoped:** Undo history only covers the current process, deck and day; after a restart earlier actions cannot be undone, and opening Import, Backup & export or Suspended cards clears the history.
+- **Formula rendering is an intermediate step:** Only formula images shipped in the deck are displayed; missing images fall back to source text marked "Formula not rendered". Inline formulas are laid out as block images and `.svg` formula files are not rasterized yet; local JLaTeXMath rendering waits for real-device feasibility work (T040/T041).
+- **Search pagination boundary:** rslib's `SearchCards` returns all matching ids in one response; the UI keeps only the current page, but the backend's transient list remains. Further large-library optimization needs upstream limit/offset support.
 - **Rendering is a subset:** complex template CSS (flex/grid, floats, background colours, pseudo-element layout, `@media`) will not match the original exactly.
 - **Limited device coverage:** on-device acceptance was done on one Moaan InkPad X (Android 8.1, armeabi-v7a); other e-ink models and OS versions have not been checked one by one.
 - **Ghosting is not quantified:** users confirmed that a full refresh clears ghosting, but long paging sessions, multiple devices and contrast levels have not been measured.
@@ -265,7 +270,7 @@ adb shell am start -n ink.inkdeck/.MainActivity
 ./gradlew :app:testDebugUnitTest
 ```
 
-The project currently has **35 JVM unit tests** (HTML/CSS subset, first-field preview, width classes, backup retention and filenames, round-summary rollback, suspended-card mapping, third-party license list and more).
+The project currently has **47 JVM unit tests** (HTML/CSS subset, first-field preview, width classes, backup retention and filenames, round-summary rollback, suspended-card mapping, deck-option mapping, LaTeX image-name resolution, search pagination, third-party license list and more).
 
 Instrumentation tests need an emulator or device:
 
@@ -273,7 +278,18 @@ Instrumentation tests need an emulator or device:
 ./gradlew :app:connectedDebugAndroidTest
 ```
 
-There are **27 instrumentation tests** (rslib runtime channel, import, paged browsing, review, statistics, nested-deck search, plus export/automatic-backup policy, undo, suspended-card restore and bury).
+There are **31 instrumentation tests** (rslib runtime channel, import, paged browsing, review, statistics, nested-deck search, plus export/automatic-backup policy, undo, suspended-card restore, bury, deck options, LaTeX extraction, search syntax and audio-autoplay persistence).
+
+### Continuous integration
+
+The [GitHub Actions workflow](https://github.com/Selwiro/inkdeck/actions/workflows/ci.yml) runs automatically on pushes and pull requests to `main`:
+
+- Ubuntu, JDK 17 and the Android SDK with `platforms;android-37.0` and `build-tools;36.0.0`;
+- Gradle dependency caching through `gradle/actions/setup-gradle`;
+- `./gradlew testDebugUnitTest assembleDebug --console=plain --stacktrace`;
+- uploads the debug APK and unit-test reports (HTML + XML) as artifacts, with logs pointing at the failing task or test.
+
+The workflow uses no secrets and does not sign releases. Note that the CI debug APK is for build/test verification and **does not contain the rslib native libraries** (`app/src/main/jniLibs/` is generated locally by `rslib/build-android.sh` and is not committed); build locally for a runnable APK. Emulator `connectedDebugAndroidTest` remains an optional step and is not enabled in CI yet.
 
 ### Building a release APK
 
