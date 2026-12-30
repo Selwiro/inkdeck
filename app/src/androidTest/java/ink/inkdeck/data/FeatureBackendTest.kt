@@ -281,6 +281,39 @@ class FeatureBackendTest {
     }
 
     @Test
+    fun setCardFlagPersistsWithoutTouchingUndoHistory() = runBlocking {
+        val repo = AnkiRepository(context, File(workDir, "flag"))
+        try {
+            val seed = repo.seedNotes(count = 1)
+            val cardId = seed.cardIds.single()
+            val undoBefore = repo.hasUndoHistory()
+
+            repo.setCardFlag(cardId, 1)
+            assertEquals("旗标改动不应进入 undo 栈", undoBefore, repo.hasUndoHistory())
+            assertEquals(1L, repo.withBackend {
+                callDecoding(
+                    "CardsService",
+                    "GetCard",
+                    Proto.builder("anki.cards.CardId").putNum("cid", cardId).build(),
+                    "anki.cards.Card",
+                ).num("flags")
+            })
+
+            repo.setCardFlag(cardId, 0)
+            assertEquals(0L, repo.withBackend {
+                callDecoding(
+                    "CardsService",
+                    "GetCard",
+                    Proto.builder("anki.cards.CardId").putNum("cid", cardId).build(),
+                    "anki.cards.Card",
+                ).num("flags")
+            })
+        } finally {
+            repo.close()
+        }
+    }
+
+    @Test
     fun exportsColpkgAndImportsIntoFreshCollection() = runBlocking {
         val out = File(workDir, "collection.colpkg")
         val seed: Seed

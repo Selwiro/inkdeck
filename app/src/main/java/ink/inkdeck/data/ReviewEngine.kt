@@ -27,6 +27,7 @@ interface ReviewDataSource {
     suspend fun hasUndoHistory(): Boolean
     suspend fun schedulingTiming(): SchedulingTiming?
     suspend fun prefetchNext()
+    suspend fun setCardFlag(cardId: Long, flag: Int)
 }
 
 /** 本轮小结与 undo 快照的持久化能力。 */
@@ -109,6 +110,45 @@ class ReviewEngine(
         val current = state as? ReviewUiState.Showing ?: return
         if (current.card.broken || current.submitting || current.answerShown) return
         state = current.copy(answerShown = true)
+    }
+
+    /** 标记/取消难卡；不写评分记录，但会压入本地 undo 快照以匹配后端 SetFlag 的 undo 条目。 */
+    fun toggleFlag() {
+        val current = state as? ReviewUiState.Showing ?: return
+        if (current.submitting || current.card.broken || !current.answerShown) return
+        val token = generation
+        val newFlag = if (current.card.flags == 1) 0 else 1
+        state = current.copy(submitting = true)
+        scope.launch {
+            mutex.withLock {
+                if (token != generation) return@withLock
+                try {
+                    data.setCardFlag(current.card.cardId, newFlag)
+                    if (token == generation) {
+                        session.pushUndo(
+                            ReviewUndoEntry(current.card, current.counts, rating = null),
+                        )
+                        canUndo = true
+                        val latest = state as? ReviewUiState.Showing
+                        if (latest != null && latest.card.cardId == current.card.cardId) {
+                            state = latest.copy(
+                                card = latest.card.copy(flags = newFlag),
+                                submitting = false,
+                            )
+                        }
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Throwable) {
+                    if (token == generation) {
+                        state = ReviewUiState.Failed(
+                            error.message ?: error::class.simpleName.orEmpty(),
+                            committed = false,
+                        )
+                    }
+                }
+            }
+        }
     }
 
     fun rate(rating: Rating) {
@@ -375,4 +415,7 @@ class RepositoryReviewDataSource(private val repository: AnkiRepository) : Revie
     override suspend fun schedulingTiming(): SchedulingTiming? = repository.schedulingTiming()
 
     override suspend fun prefetchNext() = repository.prefetchNextCard()
+
+    override suspend fun setCardFlag(cardId: Long, flag: Int) =
+        repository.setCardFlag(cardId, flag)
 }

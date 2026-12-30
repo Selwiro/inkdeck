@@ -221,6 +221,8 @@
     <string name="review_undo">Undo</string>
     <string name="review_bury">Bury</string>
     <string name="review_bury_siblings">Bury note</string>
+    <string name="review_flag">Mark as hard card</string>
+    <string name="review_unflag">Unmark hard card</string>
 
     <!-- T035 Suspended cards -->
     <string name="suspended_title">Suspended cards</string>
@@ -298,6 +300,7 @@
     <string name="search_hint">Uses rslib search syntax: keywords, deck:, tag:, is:suspended, is:new, is:due and more.</string>
     <string name="search_preset_suspended">Suspended</string>
     <string name="search_preset_leech">Leech (tag:leech)</string>
+    <string name="search_preset_flagged">Marked hard cards (flag:1)</string>
     <string name="search_need_query">Enter a search query</string>
     <string name="search_invalid">Invalid query: %1$s</string>
     <string name="search_failed">Search failed: %1$s</string>

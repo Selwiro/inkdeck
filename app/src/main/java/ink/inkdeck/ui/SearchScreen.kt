@@ -223,6 +223,16 @@ fun SearchScreen(
             )
         }
         Spacer(Modifier.height(inkDp(8.dp)))
+        InkOutlineButton(
+            label = stringResource(R.string.search_preset_flagged),
+            onClick = {
+                viewModel.searchInput = SearchSupport.PRESET_FLAGGED
+                submit()
+            },
+            modifier = Modifier.fillMaxWidth(),
+            textSize = 16.sp,
+        )
+        Spacer(Modifier.height(inkDp(8.dp)))
         InkPrimaryButton(
             label = stringResource(R.string.search_entry),
             onClick = { submit() },

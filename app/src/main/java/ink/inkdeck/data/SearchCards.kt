@@ -34,6 +34,7 @@ object SearchSupport {
     /** Anki/rslib 原生搜索语法；界面只给常用提示，不自己实现语法。 */
     const val PRESET_SUSPENDED = "is:suspended"
     const val PRESET_LEECH = "tag:leech"
+    const val PRESET_FLAGGED = "flag:1"
 
     fun normalizeQuery(input: String): String = input.trim()
 

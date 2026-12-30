@@ -85,6 +85,8 @@ data class ReviewCard(
     val ratingLabels: List<String>,
     /** 空卡/填空缺失：不给评分按钮，改为「暂停并跳过」。 */
     val broken: Boolean = false,
+    /** rslib 卡片旗标；1 表示用户标记的难卡，0 表示未标记。 */
+    val flags: Int = 0,
     /** 公式图片文件名 → 公式源码（来自 ExtractLatex）；缺图时用于源码降级。 */
     val latexSources: Map<String, String> = emptyMap(),
 ) {

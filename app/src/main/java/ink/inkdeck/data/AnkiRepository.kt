@@ -15,6 +15,7 @@ import ink.inkdeck.rslib.num
 import ink.inkdeck.rslib.nums
 import ink.inkdeck.rslib.putEnum
 import ink.inkdeck.rslib.putMsg
+import ink.inkdeck.rslib.addMsg
 import ink.inkdeck.rslib.putNum
 import ink.inkdeck.rslib.putStr
 import ink.inkdeck.rslib.str
@@ -307,6 +308,7 @@ class AnkiRepository(
                 statesBytes = states.toByteArray(),
                 ratingLabels = labels,
                 broken = rendered.broken,
+                flags = card.int("flags"),
                 latexSources = rendered.latexSources,
             )
         }
@@ -587,6 +589,17 @@ class AnkiRepository(
             .putEnum("mode", "SUSPEND")
             .build()
         call("SchedulerService", "BuryOrSuspendCards", request)
+        Unit
+    }
+
+    /** 设置/清除难卡旗标。SetFlag 会进入后端 undo 栈，由 ReviewEngine 同步压入本地 undo 快照。 */
+    suspend fun setCardFlag(cardId: Long, flag: Int) = withBackend {
+        val request = Proto.builder("anki.cards.SetFlagRequest")
+            .addNum("card_ids", cardId)
+            .putNum("flag", flag.coerceIn(0, 7).toLong())
+            .build()
+        call("CardsService", "SetFlag", request)
+        invalidateCardIds()
         Unit
     }
 

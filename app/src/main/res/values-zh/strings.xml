@@ -212,6 +212,8 @@
     <string name="review_undo">撤销</string>
     <string name="review_bury">搁置</string>
     <string name="review_bury_siblings">搁置同笔记</string>
+    <string name="review_flag">标记为难卡</string>
+    <string name="review_unflag">取消难卡标记</string>
 
     <!-- T035 暂停卡片 -->
     <string name="suspended_title">暂停卡片</string>
@@ -289,6 +291,7 @@
     <string name="search_hint">语法与 rslib 一致：关键字、deck:、tag:、is:suspended、is:new、is:due 等。</string>
     <string name="search_preset_suspended">暂停卡片</string>
     <string name="search_preset_leech">Leech（tag:leech）</string>
+    <string name="search_preset_flagged">已标记难卡（flag:1）</string>
     <string name="search_need_query">请输入搜索内容</string>
     <string name="search_invalid">查询语法有误：%1$s</string>
     <string name="search_failed">搜索失败：%1$s</string>

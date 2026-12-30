@@ -145,6 +145,18 @@ fun ReviewScreen(
                 (finishedWithSummary && canUndo)
             val busy = showing?.submitting == true
             Column {
+                if (showing != null && showing.answerShown && !showing.card.broken) {
+                    InkDivider()
+                    InkTouchText(
+                        label = stringResource(
+                            if (showing.card.flags == 1) R.string.review_unflag else R.string.review_flag,
+                        ),
+                        onClick = engine::toggleFlag,
+                        modifier = Modifier.fillMaxWidth(),
+                        textSize = 16.sp,
+                        enabled = !busy,
+                    )
+                }
                 // 操作区（撤销 / 搁置）：不占四档评分主位，放在评分条上方。
                 if (showAux) {
                     InkDivider()
