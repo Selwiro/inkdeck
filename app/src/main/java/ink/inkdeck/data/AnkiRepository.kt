@@ -56,6 +56,16 @@ class AnkiRepository(
             size > 32
     }
 
+    /** 查询/牌组的卡片 ID 列表缓存（上限 16），写入操作后清空。 */
+    private val cardIdCache = object : LinkedHashMap<String, List<Long>>(8, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<Long>>?): Boolean =
+            size > 16
+    }
+
+    private fun invalidateCardIds() {
+        cardIdCache.clear()
+    }
+
     init {
         // descriptor 集合随 APK 打包，进程内只解析一次。
         Proto.load(context.applicationContext)
@@ -121,14 +131,13 @@ class AnkiRepository(
 
     /** 取一页卡片（含预览文本）。页码从 1 开始，越界会被夹到有效范围。 */
     suspend fun cardsPage(deckName: String, page: Int, pageSize: Int): CardPage = withBackend {
-        val ids = cardIdsInDeckInBackend(deckName)
+        val ids = cardIdCache.getOrPut("deck:${deckName.toSearchName()}") {
+            cardIdsInDeckInBackend(deckName)
+        }
         val pageCount = if (ids.isEmpty()) 0 else (ids.size + pageSize - 1) / pageSize
         val clamped = page.coerceIn(1, maxOf(1, pageCount))
-        val slice = if (ids.isEmpty()) {
-            emptyList()
-        } else {
-            ids.drop((clamped - 1) * pageSize).take(pageSize)
-        }
+        val from = if (ids.isEmpty()) 0 else (clamped - 1) * pageSize
+        val slice = if (ids.isEmpty()) emptyList() else ids.subList(from, minOf(ids.size, from + pageSize))
         CardPage(
             deckName = deckName,
             cards = slice.map { cardId ->
@@ -337,6 +346,7 @@ class AnkiRepository(
         rating: Rating,
         millisecondsTaken: Long,
     ): String = withBackend {
+        invalidateCardIds()
         val states = Proto.decode("anki.scheduler.SchedulingStates", card.statesBytes)
         val current = states.sub("current") ?: error("调度状态缺少 current")
         val chosen = states.sub(rating.name.lowercase()) ?: error("调度状态缺少 ${rating.name}")
@@ -509,6 +519,7 @@ class AnkiRepository(
         preserveScheduling: Boolean = false,
     ): ImportResult = withBackend {
         renderCache.clear()
+        invalidateCardIds()
         val deckIdsBefore = deckTreeInBackend().flatten().map { it.id }.toSet()
         val mediaBefore = countMediaFiles()
         val presets = callDecoding(
@@ -570,6 +581,7 @@ class AnkiRepository(
 
     /** 空卡无法评分：暂停（suspend），避免它一直卡在队首。 */
     suspend fun suspendCard(cardId: Long) = withBackend {
+        invalidateCardIds()
         val request = Proto.builder("anki.scheduler.BuryOrSuspendCardsRequest")
             .addNum("card_ids", cardId)
             .putEnum("mode", "SUSPEND")
@@ -636,6 +648,7 @@ class AnkiRepository(
      */
     suspend fun restoreColpkg(packagePath: String) = withBackend {
         renderCache.clear()
+        invalidateCardIds()
         closeCollection()
         val request = Proto.builder("anki.import_export.ImportCollectionPackageRequest")
             .putStr("col_path", collectionFile.absolutePath)
@@ -673,6 +686,7 @@ class AnkiRepository(
 
     /** 撤销后端最近一次可撤销操作（评分/暂停/搁置）；无历史时后端抛 UNDO_EMPTY。 */
     suspend fun undo() = withBackend {
+        invalidateCardIds()
         call("CollectionService", "Undo", Proto.builder("anki.generic.Empty").build())
         Unit
     }
@@ -693,6 +707,7 @@ class AnkiRepository(
      * （rslib 在 card_ids 非空时忽略 note_ids，所以两种模式分开传）。
      */
     suspend fun buryCard(cardId: Long, noteId: Long, burySiblings: Boolean): Boolean = withBackend {
+        invalidateCardIds()
         val request = Proto.builder("anki.scheduler.BuryOrSuspendCardsRequest")
             .putEnum("mode", "BURY_USER")
         if (burySiblings) {
@@ -712,14 +727,16 @@ class AnkiRepository(
 
     /** 暂停卡片（queue=SUSPENDED）的一页；牌组名与首字段预览都在后端线程取好。 */
     suspend fun suspendedCards(page: Int, pageSize: Int): SuspendedPage = withBackend {
-        val ids = callDecoding(
-            "SearchService",
-            "SearchCards",
-            Proto.builder("anki.search.SearchRequest")
-                .putStr("search", SuspendedCards.SEARCH)
-                .build(),
-            "anki.search.SearchResponse",
-        ).nums("ids")
+        val ids = cardIdCache.getOrPut("search:${SuspendedCards.SEARCH}") {
+            callDecoding(
+                "SearchService",
+                "SearchCards",
+                Proto.builder("anki.search.SearchRequest")
+                    .putStr("search", SuspendedCards.SEARCH)
+                    .build(),
+                "anki.search.SearchResponse",
+            ).nums("ids")
+        }
         val deckNames = deckTreeInBackend().flatten().associate { it.id to it.fullName }
         val raw = ids.map { cardId ->
             val card = callDecoding(
@@ -748,6 +765,7 @@ class AnkiRepository(
     /** 批量恢复暂停卡片（SchedulerService.RestoreBuriedAndSuspendedCards）。 */
     suspend fun restoreSuspendedCards(cardIds: List<Long>) = withBackend {
         if (cardIds.isEmpty()) return@withBackend
+        invalidateCardIds()
         val request = Proto.builder("anki.cards.CardIds")
         cardIds.forEach { request.addNum("cids", it) }
         call("SchedulerService", "RestoreBuriedAndSuspendedCards", request.build())
@@ -762,14 +780,16 @@ class AnkiRepository(
      * 语法错误由后端抛 `RslibException(SEARCH_ERROR)`，由界面给出明确报错。
      */
     suspend fun searchCards(query: String, page: Int, pageSize: Int): SearchPage = withBackend {
-        val ids = callDecoding(
-            "SearchService",
-            "SearchCards",
-            Proto.builder("anki.search.SearchRequest")
-                .putStr("search", query)
-                .build(),
-            "anki.search.SearchResponse",
-        ).nums("ids")
+        val ids = cardIdCache.getOrPut("search:$query") {
+            callDecoding(
+                "SearchService",
+                "SearchCards",
+                Proto.builder("anki.search.SearchRequest")
+                    .putStr("search", query)
+                    .build(),
+                "anki.search.SearchResponse",
+            ).nums("ids")
+        }
         val window = SearchSupport.window(ids.size, page, pageSize)
         val deckNames = deckTreeInBackend().flatten().associate { it.id to it.fullName }
         val raw = ids.subList(window.from, window.to).map { cardId ->
