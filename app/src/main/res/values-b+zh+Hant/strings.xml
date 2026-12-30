@@ -14,6 +14,8 @@
     <string name="page_indicator">%1$d / %2$d</string>
 
     <string name="deck_counts">新 %1$d · 學 %2$d · 復 %3$d</string>
+    <string name="deck_today_due">今日待學：%1$d 張</string>
+    <string name="deck_continue_hint">繼續學習</string>
     <string name="due_label">待學</string>
     <string name="reading_decks">正在讀取牌組…</string>
     <string name="read_decks_failed">讀取牌組失敗</string>

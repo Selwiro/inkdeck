@@ -16,6 +16,8 @@
 
     <!-- Deck list -->
     <string name="deck_counts">New %1$d · Learn %2$d · Due %3$d</string>
+    <string name="deck_today_due">Today: %1$d cards to study</string>
+    <string name="deck_continue_hint">Continue learning</string>
     <string name="due_label">Due</string>
     <string name="reading_decks">Reading decks…</string>
     <string name="read_decks_failed">Could not read decks</string>

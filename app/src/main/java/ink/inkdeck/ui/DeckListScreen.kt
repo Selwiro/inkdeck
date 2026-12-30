@@ -66,9 +66,13 @@ fun DeckListScreen(
         }
     }
     val allDecks = decks
-    val pageCount = if (allDecks.isNullOrEmpty()) 0 else (allDecks.size + perPage - 1) / perPage
+    // 只统计叶子牌组，避免父/子牌组重复计数；计数沿用 rslib 的每日上限。
+    val dueDecks = allDecks.orEmpty().filter { it.children.isEmpty() && it.dueCount > 0 }
+    val totalDue = dueDecks.sumOf { it.dueCount }
+    val listPerPage = if (totalDue > 0) (perPage - 1).coerceAtLeast(1) else perPage
+    val pageCount = if (allDecks.isNullOrEmpty()) 0 else (allDecks.size + listPerPage - 1) / listPerPage
     val safePage = page.coerceIn(1, maxOf(1, pageCount))
-    val visible = allDecks?.drop((safePage - 1) * perPage)?.take(perPage).orEmpty()
+    val visible = allDecks?.drop((safePage - 1) * listPerPage)?.take(listPerPage).orEmpty()
 
     // 数据变少（例如牌组被删）时把外部页码夹回有效范围。
     // 注意不能在 decks == null（首帧加载中）时夹：那时 pageCount 还是 0，
@@ -140,6 +144,23 @@ fun DeckListScreen(
 
             else -> {
                 Spacer(Modifier.height(inkDp(4.dp)))
+                if (totalDue > 0) {
+                    InkListRow(onClick = { onOpenDeck(dueDecks.first()) }) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            InkText(
+                                text = stringResource(R.string.deck_today_due, totalDue),
+                                size = 18.sp,
+                                weight = FontWeight.Medium,
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            InkText(
+                                text = stringResource(R.string.deck_continue_hint),
+                                size = 14.sp,
+                            )
+                        }
+                        InkText(text = "›", size = 20.sp, maxLines = 1)
+                    }
+                }
                 visible.forEach { deck ->
                     DeckRow(
                         deck = deck,
