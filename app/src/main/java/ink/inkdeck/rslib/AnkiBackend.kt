@@ -124,10 +124,13 @@ class AnkiBackend(
     fun callEmpty(service: String, method: String): ByteArray = callBytes(service, method, ByteArray(0))
 
     override fun close() {
-        closeCollection()
-        if (handle != 0L) {
-            NativeBridge.closeBackend(handle)
-            handle = 0L
+        synchronized(this) {
+            closeCollection()
+            if (handle != 0L) {
+                val current = handle
+                handle = 0L
+                NativeBridge.closeBackend(current)
+            }
         }
     }
 }

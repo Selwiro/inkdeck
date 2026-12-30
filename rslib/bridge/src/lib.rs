@@ -8,7 +8,8 @@
 
 use std::collections::HashMap;
 use std::panic::{catch_unwind, AssertUnwindSafe};
-use std::sync::OnceLock;
+use std::sync::atomic::{AtomicI64, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use anki::backend::Backend;
 use jni::objects::{JByteArray, JObject, JString};
@@ -80,6 +81,18 @@ fn lookup(service: &str, method: &str) -> Option<(u32, u32)> {
     Some((entry.index, *method))
 }
 
+/// 句柄 → 后端实例。JNI 调用先取 Arc 再执行，close 只移除映射；
+/// 在途调用持有的 Arc 会把实际释放推迟到调用返回，避免裸指针 use-after-free。
+fn backends() -> &'static Mutex<HashMap<i64, Arc<Backend>>> {
+    static BACKENDS: OnceLock<Mutex<HashMap<i64, Arc<Backend>>>> = OnceLock::new();
+    BACKENDS.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn next_handle() -> i64 {
+    static NEXT: AtomicI64 = AtomicI64::new(1);
+    NEXT.fetch_add(1, Ordering::Relaxed)
+}
+
 fn throw(env: &mut JNIEnv, message: &str) {
     let _ = env.throw_new(EXCEPTION_CLASS, message);
 }
@@ -118,7 +131,19 @@ pub extern "system" fn Java_ink_inkdeck_rslib_NativeBridge_externalOpenBackend(
         }
     };
     match catch_unwind(AssertUnwindSafe(|| anki::backend::init_backend(&init))) {
-        Ok(Ok(backend)) => Box::into_raw(Box::new(backend)) as jlong,
+        Ok(Ok(backend)) => {
+            let handle = next_handle();
+            match backends().lock() {
+                Ok(mut map) => {
+                    map.insert(handle, Arc::new(backend));
+                    handle
+                }
+                Err(_) => {
+                    throw(&mut env, "后端注册表不可用");
+                    0
+                }
+            }
+        }
         Ok(Err(message)) => {
             throw(&mut env, &format!("后端初始化失败：{message}"));
             0
@@ -169,8 +194,18 @@ pub extern "system" fn Java_ink_inkdeck_rslib_NativeBridge_externalRunMethod(
         return std::ptr::null_mut();
     };
 
-    // 句柄由 Kotlin 侧串行持有；Backend 内部自己用锁保护状态。
-    let backend = unsafe { &*(handle as *const Backend) };
+    // 取出 Arc 后立即释放注册表锁；在途调用期间后端对象保持存活。
+    let backend = match backends().lock() {
+        Ok(map) => map.get(&handle).cloned(),
+        Err(_) => {
+            throw(&mut env, "后端注册表不可用");
+            return std::ptr::null_mut();
+        }
+    };
+    let Some(backend) = backend else {
+        throw(&mut env, "后端句柄已关闭");
+        return std::ptr::null_mut();
+    };
     match catch_unwind(AssertUnwindSafe(|| {
         backend.run_service_method(service_index, method_index, &args)
     })) {
@@ -201,9 +236,12 @@ pub extern "system" fn Java_ink_inkdeck_rslib_NativeBridge_externalCloseBackend(
     if handle == 0 {
         return;
     }
-    let _ = catch_unwind(AssertUnwindSafe(|| unsafe {
-        drop(Box::from_raw(handle as *mut Backend));
-    }));
+    let removed = match backends().lock() {
+        Ok(mut map) => map.remove(&handle),
+        Err(poisoned) => poisoned.into_inner().remove(&handle),
+    };
+    // 没有在途调用时在这里释放；有在途调用时由最后一个 Arc 释放。
+    let _ = catch_unwind(AssertUnwindSafe(|| drop(removed)));
 }
 
 /// 诊断信息：版本、上游 tag、可分发服务数量。用于启动日志与排障。
