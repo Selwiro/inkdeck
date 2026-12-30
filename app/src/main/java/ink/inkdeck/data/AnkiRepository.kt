@@ -445,6 +445,11 @@ class AnkiRepository(
             dueTomorrow = futureDue.mapValue("future_due", 1),
             dailyLoad = futureDue?.num("daily_load")?.toInt() ?: 0,
             fsrs = graphs.bool("fsrs"),
+            overdueCards = futureDue?.subs("future_due")
+                ?.filter { it.num("key") < 0 }
+                ?.sumOf { it.num("value").toInt() }
+                ?: 0,
+            haveBacklog = futureDue?.bool("have_backlog") ?: false,
         )
     }
 

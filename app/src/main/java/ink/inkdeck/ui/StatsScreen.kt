@@ -42,7 +42,7 @@ fun StatsScreen(repository: AnkiRepository, onOpenSuspended: () -> Unit) {
 
     DisposableEffect(page) {
         HardwareKeys.onVolumeDown = {
-            if (page < 3) page += 1
+            if (page < 4) page += 1
             true
         }
         HardwareKeys.onVolumeUp = {
@@ -77,14 +77,15 @@ fun StatsScreen(repository: AnkiRepository, onOpenSuspended: () -> Unit) {
                 when (page) {
                     1 -> TodayPage(current)
                     2 -> CardsPage(current)
-                    else -> MorePage(onOpenSuspended)
+                    3 -> MorePage(onOpenSuspended)
+                    else -> BacklogPage(current)
                 }
                 Spacer(Modifier.weight(1f))
                 PagerBar(
                     page = page,
-                    pageCount = 3,
+                    pageCount = 4,
                     onPrev = { page = (page - 1).coerceAtLeast(1) },
-                    onNext = { page = (page + 1).coerceAtMost(3) },
+                    onNext = { page = (page + 1).coerceAtMost(4) },
                 )
                 Spacer(Modifier.height(inkDp(8.dp)))
             }
@@ -101,14 +102,14 @@ private fun TodayPage(stats: StatsSnapshot) {
             InkMetricTile(
                 label = stringResource(R.string.stats_reviewed_today),
                 value = "${stats.todayAnswers}",
-                unit = stringResource(R.string.unit_cards),
+                unit = stringResource(R.string.unit_times),
                 modifier = Modifier.weight(1f),
             )
             InkVerticalDivider()
             InkMetricTile(
                 label = stringResource(R.string.stats_correct_today),
                 value = "${stats.todayCorrect}",
-                unit = stringResource(R.string.unit_cards),
+                unit = stringResource(R.string.unit_times),
                 modifier = Modifier.weight(1f),
             )
         },
@@ -137,15 +138,49 @@ private fun TodayPage(stats: StatsSnapshot) {
         value = stringResource(R.string.stats_count_value, stats.dueTomorrow),
     )
     InkKeyValueRow(
+        label = stringResource(R.string.stats_overdue),
+        value = stringResource(R.string.stats_count_value, stats.overdueCards),
+    )
+    InkKeyValueRow(
         label = stringResource(R.string.stats_daily_load),
         value = stringResource(R.string.stats_count_value, stats.dailyLoad),
     )
+    if (stats.haveBacklog) {
+        Spacer(Modifier.height(inkDp(4.dp)))
+        InkText(text = stringResource(R.string.stats_backlog_note), size = 14.sp)
+    }
 
-    if (stats.todayAnswers == 0 && stats.dueToday == 0 && stats.dueTomorrow == 0) {
+    if (stats.todayAnswers == 0 && stats.dueToday == 0 && stats.dueTomorrow == 0 && stats.overdueCards == 0) {
         Spacer(Modifier.height(inkDp(8.dp)))
         InkText(text = stringResource(R.string.stats_no_data), size = 14.sp)
     }
 
+}
+
+@Composable
+private fun BacklogPage(stats: StatsSnapshot) {
+    InkSectionTitle(stringResource(R.string.stats_backlog_title))
+    Spacer(Modifier.height(inkDp(8.dp)))
+    InkKeyValueRow(
+        label = stringResource(R.string.stats_due_today),
+        value = stringResource(R.string.stats_count_value, stats.dueToday),
+    )
+    InkKeyValueRow(
+        label = stringResource(R.string.stats_overdue),
+        value = stringResource(R.string.stats_count_value, stats.overdueCards),
+    )
+    InkKeyValueRow(
+        label = stringResource(R.string.stats_daily_load),
+        value = stringResource(R.string.stats_count_value, stats.dailyLoad),
+    )
+    InkKeyValueRow(
+        label = stringResource(R.string.stats_have_backlog),
+        value = stringResource(
+            if (stats.haveBacklog) R.string.stats_backlog_yes else R.string.stats_backlog_no,
+        ),
+    )
+    Spacer(Modifier.height(inkDp(12.dp)))
+    InkText(text = stringResource(R.string.stats_backlog_explain), size = 14.sp)
 }
 
 @Composable

@@ -44,6 +44,10 @@ data class StatsSnapshot(
     val dueTomorrow: Int,
     val dailyLoad: Int,
     val fsrs: Boolean,
+    /** future_due 中 key<0 的逾期积压总数（rslib 口径）。 */
+    val overdueCards: Int = 0,
+    /** 上游 future_due.have_backlog：是否存在逾期积压。 */
+    val haveBacklog: Boolean = false,
 ) {
     val todayMinutes: Int get() = (todayMillis / 60_000).toInt()
 }
