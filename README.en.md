@@ -269,7 +269,7 @@ adb shell am start -n ink.inkdeck/.MainActivity
 ./gradlew :app:testDebugUnitTest
 ```
 
-The project currently has **47 JVM unit tests** (HTML/CSS subset, first-field preview, width classes, backup retention and filenames, round-summary rollback, suspended-card mapping, deck-option mapping, LaTeX image-name resolution, search pagination, third-party license list and more).
+The project currently has **73 JVM unit tests** (HTML/CSS subset, first-field preview, width classes, backup retention and filenames, round-summary rollback, suspended-card mapping, deck-option mapping, LaTeX image-name resolution, search pagination, third-party license list and more).
 
 Instrumentation tests need an emulator or device:
 
@@ -277,7 +277,7 @@ Instrumentation tests need an emulator or device:
 ./gradlew :app:connectedDebugAndroidTest
 ```
 
-There are **31 instrumentation tests** (rslib runtime channel, import, paged browsing, review, statistics, nested-deck search, plus export/automatic-backup policy, undo, suspended-card restore, bury, deck options, LaTeX extraction, search syntax and audio-autoplay persistence).
+There are **33 instrumentation tests** (rslib runtime channel, import, paged browsing, review, statistics, nested-deck search, plus export/automatic-backup policy, undo, suspended-card restore, bury, deck options, LaTeX extraction, search syntax and audio-autoplay persistence).
 
 ### Continuous integration
 
