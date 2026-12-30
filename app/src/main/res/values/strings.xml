@@ -112,6 +112,10 @@
     <string name="import_duplicate_title">This package was imported before</string>
     <string name="import_duplicate_hint">Importing again adds only missing cards; existing cards are not duplicated.</string>
     <string name="import_again">Import anyway (skip duplicates)</string>
+    <string name="import_start">Start import</string>
+    <string name="import_confirm_title">Ready to import</string>
+    <string name="import_confirm_hint">Choose whether to keep the study progress and deck options stored in the package.</string>
+    <string name="import_preserve_scheduling">Keep study progress and deck options: %1$s</string>
     <string name="import_discard_package">Discard this package</string>
     <string name="import_importing">Importing</string>
     <string name="import_importing_hint">Please do not leave the app.</string>

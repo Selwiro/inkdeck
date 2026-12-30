@@ -105,6 +105,10 @@
     <string name="import_duplicate_title">这个包之前导入过</string>
     <string name="import_duplicate_hint">再次导入只会新增缺失的卡片，已有的不会重复。</string>
     <string name="import_again">仍要导入（跳过重复卡片）</string>
+    <string name="import_start">开始导入</string>
+    <string name="import_confirm_title">准备导入</string>
+    <string name="import_confirm_hint">选择是否保留包内的学习进度与牌组配置。</string>
+    <string name="import_preserve_scheduling">保留学习进度与牌组配置：%1$s</string>
     <string name="import_discard_package">放弃这个包</string>
     <string name="import_importing">正在导入</string>
     <string name="import_importing_hint">请不要退出应用。</string>

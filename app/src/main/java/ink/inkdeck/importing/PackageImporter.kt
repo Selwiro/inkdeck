@@ -194,6 +194,7 @@ class PackageImporter(
      */
     suspend fun import(
         staged: StagedPackage,
+        preserveScheduling: Boolean = false,
         onStage: suspend (stage: String) -> Unit = {},
     ): ImportResult = coroutineScope {
         val poller = launch(Dispatchers.Default) {
@@ -204,7 +205,7 @@ class PackageImporter(
             }
         }
         try {
-            val result = repository.importPackage(staged.file.absolutePath)
+            val result = repository.importPackage(staged.file.absolutePath, preserveScheduling)
             store.markImported(staged)
             result
         } catch (error: RslibException) {

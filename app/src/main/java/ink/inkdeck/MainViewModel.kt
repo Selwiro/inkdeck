@@ -39,6 +39,7 @@ enum class Screen {
 sealed interface ImportUiState {
     data object Idle : ImportUiState
     data class Copying(val copied: Long, val total: Long) : ImportUiState
+    data class ConfirmImport(val staged: StagedPackage) : ImportUiState
     data class ConfirmDuplicate(val staged: StagedPackage) : ImportUiState
     data class Importing(val stage: String, val seconds: Int) : ImportUiState
     /** 取消请求已发出，仍占用导入入口直到旧任务真正结束。 */
@@ -102,6 +103,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private var importRequestSeq = 0L
     /** 只有当前请求可以写 importState；旧请求的取消/进度回调一律丢弃。 */
     private var activeImportRequest = 0L
+
+    /** 导入时是否保留包内学习进度与牌组配置；默认只导入卡片，避免覆盖现有节奏。 */
+    var preserveScheduling by mutableStateOf(false)
+        private set
+
+    fun updatePreserveScheduling(value: Boolean) {
+        preserveScheduling = value
+    }
 
     /** 暂停卡片页的返回目标（可能从统计页或搜索页进入）。 */
     private var suspendedReturn by mutableStateOf(Screen.STATS)
@@ -405,7 +414,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun takePendingImportUri(): Uri? = pendingImportUri.also { pendingImportUri = null }
 
     fun startImport(uri: Uri) {
-        if (importBusy || importState is ImportUiState.ConfirmDuplicate) return
+        if (importBusy ||
+            importState is ImportUiState.ConfirmDuplicate ||
+            importState is ImportUiState.ConfirmImport
+        ) return
         val requestId = ++importRequestSeq
         activeImportRequest = requestId
         importState = ImportUiState.Copying(0, 0)
@@ -422,7 +434,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 if (staged.alreadyImported) {
                     importState = ImportUiState.ConfirmDuplicate(staged)
                 } else {
-                    performImport(requestId, staged)
+                    importState = ImportUiState.ConfirmImport(staged)
                 }
             } catch (cancelled: CancellationException) {
                 if (requestId == activeImportRequest) {
@@ -459,9 +471,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun confirmDuplicateImport() {
+    fun confirmImport() {
         if (importBusy) return
-        val staged = (importState as? ImportUiState.ConfirmDuplicate)?.staged ?: return
+        val staged = when (val state = importState) {
+            is ImportUiState.ConfirmDuplicate -> state.staged
+            is ImportUiState.ConfirmImport -> state.staged
+            else -> return
+        }
         val requestId = activeImportRequest.takeIf { it != 0L } ?: return
         // 先切到 Importing，避免连点两次各起一个导入协程。
         importState = ImportUiState.Importing("", 0)
@@ -470,8 +486,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun discardDuplicateImport() {
-        val staged = (importState as? ImportUiState.ConfirmDuplicate)?.staged ?: return
+    fun discardImport() {
+        val staged = when (val state = importState) {
+            is ImportUiState.ConfirmDuplicate -> state.staged
+            is ImportUiState.ConfirmImport -> state.staged
+            else -> return
+        }
         importer.discard(staged)
         activeImportRequest = 0
         importState = ImportUiState.Idle
@@ -515,7 +535,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
         try {
-            val result = importer.import(staged) { stage ->
+            val result = importer.import(staged, preserveScheduling, { stage ->
                 withContext(Dispatchers.Main.immediate) {
                     if (requestId == activeImportRequest) {
                         val current = importState
@@ -524,7 +544,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         }
                     }
                 }
-            }
+            })
             val cards = runCatching { repository.cardCount() }.getOrDefault(0)
             if (requestId == activeImportRequest) {
                 importState = ImportUiState.Done(result, cards)

@@ -49,7 +49,16 @@ fun ImportScreen(viewModel: MainViewModel) {
         when (state) {
             ImportUiState.Idle -> IdleContent()
             is ImportUiState.Copying -> CopyingContent(state)
-            is ImportUiState.ConfirmDuplicate -> DuplicateContent(state)
+            is ImportUiState.ConfirmImport -> ConfirmImportContent(
+                state = state,
+                preserveScheduling = viewModel.preserveScheduling,
+                onTogglePreserve = { viewModel.updatePreserveScheduling(!viewModel.preserveScheduling) },
+            )
+            is ImportUiState.ConfirmDuplicate -> DuplicateContent(
+                state = state,
+                preserveScheduling = viewModel.preserveScheduling,
+                onTogglePreserve = { viewModel.updatePreserveScheduling(!viewModel.preserveScheduling) },
+            )
             is ImportUiState.Importing -> ImportingContent(state)
             ImportUiState.Cancelling -> CancellingContent()
             is ImportUiState.Done -> DoneContent(state)
@@ -74,13 +83,27 @@ fun ImportScreen(viewModel: MainViewModel) {
             is ImportUiState.ConfirmDuplicate -> Column {
                 InkPrimaryButton(
                     label = stringResource(R.string.import_again),
-                    onClick = viewModel::confirmDuplicateImport,
+                    onClick = viewModel::confirmImport,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(inkDp(10.dp)))
                 InkOutlineButton(
                     label = stringResource(R.string.import_discard_package),
-                    onClick = viewModel::discardDuplicateImport,
+                    onClick = viewModel::discardImport,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+
+            is ImportUiState.ConfirmImport -> Column {
+                InkPrimaryButton(
+                    label = stringResource(R.string.import_start),
+                    onClick = viewModel::confirmImport,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(inkDp(10.dp)))
+                InkOutlineButton(
+                    label = stringResource(R.string.import_discard_package),
+                    onClick = viewModel::discardImport,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -149,12 +172,49 @@ private fun CopyingContent(state: ImportUiState.Copying) {
 }
 
 @Composable
-private fun DuplicateContent(state: ImportUiState.ConfirmDuplicate) {
+private fun DuplicateContent(
+    state: ImportUiState.ConfirmDuplicate,
+    preserveScheduling: Boolean,
+    onTogglePreserve: () -> Unit,
+) {
     InkSectionTitle(stringResource(R.string.import_duplicate_title))
     Spacer(Modifier.height(inkDp(8.dp)))
     InkText(text = state.staged.displayName, size = 16.sp)
     Spacer(Modifier.height(inkDp(6.dp)))
     InkText(text = stringResource(R.string.import_duplicate_hint), size = 14.sp)
+    Spacer(Modifier.height(inkDp(10.dp)))
+    PreserveSchedulingButton(preserveScheduling, onTogglePreserve)
+}
+
+@Composable
+private fun ConfirmImportContent(
+    state: ImportUiState.ConfirmImport,
+    preserveScheduling: Boolean,
+    onTogglePreserve: () -> Unit,
+) {
+    InkSectionTitle(stringResource(R.string.import_confirm_title))
+    Spacer(Modifier.height(inkDp(8.dp)))
+    InkText(text = state.staged.displayName, size = 16.sp)
+    Spacer(Modifier.height(inkDp(6.dp)))
+    InkText(text = stringResource(R.string.import_confirm_hint), size = 14.sp)
+    Spacer(Modifier.height(inkDp(10.dp)))
+    PreserveSchedulingButton(preserveScheduling, onTogglePreserve)
+}
+
+@Composable
+private fun PreserveSchedulingButton(
+    preserveScheduling: Boolean,
+    onToggle: () -> Unit,
+) {
+    InkOutlineButton(
+        label = stringResource(
+            R.string.import_preserve_scheduling,
+            stringResource(if (preserveScheduling) R.string.audio_on else R.string.audio_off),
+        ),
+        onClick = onToggle,
+        modifier = Modifier.fillMaxWidth(),
+        textSize = 16.sp,
+    )
 }
 
 @Composable

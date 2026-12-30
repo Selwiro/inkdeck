@@ -251,6 +251,36 @@ class FeatureBackendTest {
     }
 
     @Test
+    fun importPreservesSchedulingOnlyWhenChosen() = runBlocking {
+        val out = File(workDir, "import-progress.apkg")
+        val src = AnkiRepository(context, File(workDir, "import-progress-src"))
+        try {
+            val seed = src.seedNotes(count = 2)
+            val card = src.reviewQueue(limit = 1, deckId = seed.deckId).cards.first()
+            src.answerCard(card, Rating.GOOD, 500)
+            src.exportApkg(out.absolutePath, seed.deckId)
+        } finally {
+            src.close()
+        }
+
+        val keep = AnkiRepository(context, File(workDir, "import-progress-keep"))
+        try {
+            keep.importPackage(out.absolutePath, preserveScheduling = true)
+            assertTrue("选择保留时应有带复习记录的卡片", keep.allCardStates().any { it.reps >= 1 })
+        } finally {
+            keep.close()
+        }
+
+        val plain = AnkiRepository(context, File(workDir, "import-progress-plain"))
+        try {
+            plain.importPackage(out.absolutePath, preserveScheduling = false)
+            assertTrue("不保留时所有卡片应是新卡", plain.allCardStates().all { it.reps == 0L })
+        } finally {
+            plain.close()
+        }
+    }
+
+    @Test
     fun exportsColpkgAndImportsIntoFreshCollection() = runBlocking {
         val out = File(workDir, "collection.colpkg")
         val seed: Seed

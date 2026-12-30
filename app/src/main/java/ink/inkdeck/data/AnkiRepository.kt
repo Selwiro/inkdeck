@@ -478,7 +478,10 @@ class AnkiRepository(
      * 导入 .apkg。整个导入在上游是一个 SQLite 事务：失败或被 Abort 时自动回滚，
      * 不会留下半成品卡片。
      */
-    suspend fun importPackage(packagePath: String): ImportResult = withBackend {
+    suspend fun importPackage(
+        packagePath: String,
+        preserveScheduling: Boolean = false,
+    ): ImportResult = withBackend {
         val deckIdsBefore = deckTreeInBackend().flatten().map { it.id }.toSet()
         val mediaBefore = countMediaFiles()
         val presets = callDecoding(
@@ -487,9 +490,14 @@ class AnkiRepository(
             Proto.builder("anki.generic.Empty").build(),
             "anki.import_export.ImportAnkiPackageOptions",
         )
+        val options = presets.toBuilder()
+        if (preserveScheduling) {
+            options.putBool("with_scheduling", true)
+            options.putBool("with_deck_configs", true)
+        }
         val request = Proto.builder("anki.import_export.ImportAnkiPackageRequest")
             .putStr("package_path", packagePath)
-            .putMsg("options", presets)
+            .putMsg("options", options.build())
             .build()
         val response = callDecoding(
             "ImportExportService",
