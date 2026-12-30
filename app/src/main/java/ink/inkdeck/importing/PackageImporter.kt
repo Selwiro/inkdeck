@@ -11,13 +11,18 @@ import ink.inkdeck.data.ImportResult
 import ink.inkdeck.rslib.RslibException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
 import java.security.MessageDigest
+import java.util.UUID
 import java.util.zip.ZipException
 import java.util.zip.ZipFile
 
@@ -27,6 +32,7 @@ sealed class ImportFailure(message: String) : Exception(message) {
     class InsufficientSpace(message: String) : ImportFailure(message)
     class CorruptPackage(message: String) : ImportFailure(message)
     class Cancelled(message: String) : ImportFailure(message)
+    class AccessDenied(message: String) : ImportFailure(message)
 }
 
 /** 复制到私有目录、已校验过的待导入包。 */
@@ -60,10 +66,14 @@ class PackageImporter(
     /** 错误文案跟随应用内语言覆盖，而不是固定的系统 Application context。 */
     private val localizedContext get() = AppLocale.wrap(appContext)
 
-    /** 复制并校验一个 SAF 选中的文件。[onProgress] 在 IO 线程回调已复制字节。 */
+    /**
+     * 复制并校验一个 SAF 选中的文件。复制时同步计算 SHA-256，避免读盘两遍；
+     * 每块检查协程取消与剩余空间，取消后立即停止并删除临时文件。
+     * [onProgress] 由 IO 线程调用，调用方如需写 UI 状态请自行切回主线程。
+     */
     suspend fun stage(
         uri: Uri,
-        onProgress: (copiedBytes: Long, totalBytes: Long) -> Unit = { _, _ -> },
+        onProgress: suspend (copiedBytes: Long, totalBytes: Long) -> Unit = { _, _ -> },
     ): StagedPackage {
         val displayName = withContext(Dispatchers.IO) { queryDisplayName(uri) } ?: "import.apkg"
         val declaredSize = withContext(Dispatchers.IO) { querySize(uri) }
@@ -81,11 +91,14 @@ class PackageImporter(
                         ),
                     )
                 }
+            } else {
+                // 大小未知时也要先确认至少有最低余量，复制过程中会继续检查。
+                ensureSpace(importDir, SPACE_MARGIN_BYTES)
             }
-            File(importDir, "incoming-${System.currentTimeMillis()}.apkg")
+            File(importDir, "incoming-${UUID.randomUUID()}.apkg")
         }
         try {
-            withContext(Dispatchers.IO) {
+            val sha256 = withContext(Dispatchers.IO) {
                 val input = appContext.contentResolver.openInputStream(uri)
                     ?: throw ImportFailure.CorruptPackage(
                         localizedContext.getString(
@@ -95,29 +108,56 @@ class PackageImporter(
                     )
                 input.use { source ->
                     target.outputStream().use { sink ->
-                        val buffer = ByteArray(BUFFER_SIZE)
-                        var copied = 0L
                         var lastReport = 0L
-                        while (true) {
-                            val read = source.read(buffer)
-                            if (read <= 0) break
-                            sink.write(buffer, 0, read)
-                            copied += read
-                            val now = System.currentTimeMillis()
-                            if (now - lastReport > 100) {
-                                lastReport = now
-                                onProgress(copied, declaredSize ?: 0L)
-                            }
-                        }
-                        onProgress(copied, declaredSize ?: copied)
+                        var lastSpaceCheck = 0L
+                        val copied = copyAndHash(
+                            source = source,
+                            sink = sink,
+                            bufferSize = BUFFER_SIZE,
+                            onProgress = { copiedBytes ->
+                                val now = System.currentTimeMillis()
+                                if (now - lastReport > 100) {
+                                    lastReport = now
+                                    onProgress(copiedBytes, declaredSize ?: 0L)
+                                }
+                            },
+                            onSpaceCheck = { copiedBytes ->
+                                if (copiedBytes - lastSpaceCheck >= SPACE_CHECK_INTERVAL_BYTES) {
+                                    lastSpaceCheck = copiedBytes
+                                    val remaining = declaredSize
+                                        ?.let { (it - copiedBytes).coerceAtLeast(0L) }
+                                        ?: 0L
+                                    ensureSpace(
+                                        target.parentFile ?: importDir,
+                                        remaining + SPACE_MARGIN_BYTES,
+                                    )
+                                }
+                            },
+                        )
+                        onProgress(copied.bytesCopied, declaredSize ?: copied.bytesCopied)
+                        ensureSpace(target.parentFile ?: importDir, SPACE_MARGIN_BYTES)
+                        copied.sha256
                     }
                 }
             }
-            return register(target, displayName)
+            validatePackage(target)
+            return StagedPackage(
+                file = target,
+                displayName = displayName,
+                sha256 = sha256,
+                sizeBytes = target.length(),
+                alreadyImported = store.contains(sha256),
+            )
         } catch (error: Throwable) {
             target.delete()
             throw when (error) {
                 is ImportFailure -> error
+                is SecurityException -> ImportFailure.AccessDenied(
+                    localizedContext.getString(
+                        R.string.import_err_permission,
+                        error.message ?: localizedContext.getString(R.string.import_err_open_file),
+                    ),
+                )
                 is IOException -> ImportFailure.CorruptPackage(
                     localizedContext.getString(
                         R.string.import_err_copy_failed_detail,
@@ -154,11 +194,12 @@ class PackageImporter(
      */
     suspend fun import(
         staged: StagedPackage,
-        onStage: (stage: String) -> Unit = {},
+        onStage: suspend (stage: String) -> Unit = {},
     ): ImportResult = coroutineScope {
         val poller = launch(Dispatchers.Default) {
             while (isActive) {
-                repository.progressStage()?.let(onStage)
+                val stage = repository.progressStage()
+                if (stage != null) onStage(stage)
                 delay(PROGRESS_POLL_MILLIS)
             }
         }
@@ -239,17 +280,31 @@ class PackageImporter(
         }
     }
 
-    private fun sha256(file: File): String {
+    private suspend fun sha256(file: File): String {
         val digest = MessageDigest.getInstance("SHA-256")
         file.inputStream().use { input ->
             val buffer = ByteArray(BUFFER_SIZE)
             while (true) {
+                currentCoroutineContext().ensureActive()
                 val read = input.read(buffer)
                 if (read <= 0) break
                 digest.update(buffer, 0, read)
             }
         }
         return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    private fun ensureSpace(dir: File, neededBytes: Long) {
+        val available = StatFs(dir.absolutePath).availableBytes
+        if (available < neededBytes) {
+            throw ImportFailure.InsufficientSpace(
+                localizedContext.getString(
+                    R.string.import_err_no_space,
+                    neededBytes.asMb(),
+                    available.asMb(),
+                ),
+            )
+        }
     }
 
     private fun queryDisplayName(uri: Uri): String? =
@@ -270,9 +325,47 @@ class PackageImporter(
         const val STALE_AFTER_MILLIS = 24 * 60 * 60 * 1000L
         /** 复制期间还要写导入结果与日志，留一点余量。 */
         const val SPACE_MARGIN_BYTES = 32L * 1024 * 1024
+        /** 大小未知或声明值不准时，按块复查剩余空间。 */
+        const val SPACE_CHECK_INTERVAL_BYTES = 4L * 1024 * 1024
         val ZIP_MAGIC = byteArrayOf(0x50, 0x4B, 0x03, 0x04)
         val COLLECTION_ENTRIES = listOf("collection.anki21b", "collection.anki21", "collection.anki2")
     }
 }
 
 private fun Long.asMb(): String = "%.1f MB".format(this / 1024.0 / 1024.0)
+
+/** 复制流的结果：内容哈希与字节数。 */
+internal data class CopyResult(
+    val sha256: String,
+    val bytesCopied: Long,
+)
+
+/**
+ * 复制流并同步计算 SHA-256。每读一块都检查协程取消，[onProgress]/[onSpaceCheck]
+ * 也是 suspend，便于调用方切线程或抛出空间不足；取消时由调用方删除未完成的文件。
+ */
+internal suspend fun copyAndHash(
+    source: InputStream,
+    sink: OutputStream,
+    bufferSize: Int,
+    onProgress: suspend (copiedBytes: Long) -> Unit = {},
+    onSpaceCheck: (copiedBytes: Long) -> Unit = {},
+): CopyResult {
+    val digest = MessageDigest.getInstance("SHA-256")
+    val buffer = ByteArray(bufferSize.coerceAtLeast(1))
+    var copied = 0L
+    while (true) {
+        currentCoroutineContext().ensureActive()
+        val read = source.read(buffer)
+        if (read <= 0) break
+        sink.write(buffer, 0, read)
+        digest.update(buffer, 0, read)
+        copied += read
+        onProgress(copied)
+        onSpaceCheck(copied)
+    }
+    return CopyResult(
+        sha256 = digest.digest().joinToString("") { "%02x".format(it) },
+        bytesCopied = copied,
+    )
+}

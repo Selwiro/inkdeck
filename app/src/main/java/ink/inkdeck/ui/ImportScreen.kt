@@ -51,6 +51,7 @@ fun ImportScreen(viewModel: MainViewModel) {
             is ImportUiState.Copying -> CopyingContent(state)
             is ImportUiState.ConfirmDuplicate -> DuplicateContent(state)
             is ImportUiState.Importing -> ImportingContent(state)
+            ImportUiState.Cancelling -> CancellingContent()
             is ImportUiState.Done -> DoneContent(state)
             is ImportUiState.Failed -> FailedContent(state)
         }
@@ -89,6 +90,8 @@ fun ImportScreen(viewModel: MainViewModel) {
                 onClick = viewModel::cancelImport,
                 modifier = Modifier.fillMaxWidth(),
             )
+
+            ImportUiState.Cancelling -> Unit
 
             is ImportUiState.Done -> InkPrimaryButton(
                 label = stringResource(R.string.import_select_again),
@@ -169,6 +172,13 @@ private fun ImportingContent(state: ImportUiState.Importing) {
 }
 
 @Composable
+private fun CancellingContent() {
+    InkSectionTitle(stringResource(R.string.import_cancelling))
+    Spacer(Modifier.height(inkDp(8.dp)))
+    InkText(text = stringResource(R.string.import_cancelling_hint), size = 18.sp)
+}
+
+@Composable
 private fun DoneContent(state: ImportUiState.Done) {
     val result = state.result
     InkSectionTitle(stringResource(R.string.import_done))
@@ -203,6 +213,14 @@ private fun DoneContent(state: ImportUiState.Done) {
         )
     }
     Spacer(Modifier.height(12.dp))
+    InkKeyValueRow(
+        label = stringResource(R.string.import_new_notes),
+        value = stringResource(R.string.import_count_notes, result.newNotes),
+    )
+    InkKeyValueRow(
+        label = stringResource(R.string.import_updated_notes),
+        value = stringResource(R.string.import_count_notes, result.updatedNotes),
+    )
     InkKeyValueRow(
         label = stringResource(R.string.import_duplicate_skipped),
         value = stringResource(R.string.import_count_notes, result.duplicateNotes),

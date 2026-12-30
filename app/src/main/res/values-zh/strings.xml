@@ -111,11 +111,15 @@
     <string name="import_stage_waiting">等待后端开始处理</string>
     <string name="import_elapsed">已用时 %1$d 秒</string>
     <string name="import_cancel_import">取消导入</string>
+    <string name="import_cancelling">正在取消…</string>
+    <string name="import_cancelling_hint">正在停止当前任务并清理临时文件，请稍候。</string>
     <string name="import_done">导入完成</string>
     <string name="import_done_no_change">没有新增或更新卡片。</string>
     <string name="import_done_skip_cleaned">包里的内容和现有集合冲突，已全部跳过；清理了 %1$d 个新建空牌组。</string>
     <string name="import_done_skip">包里的内容和现有集合冲突，已全部跳过，没有新增卡片。</string>
     <string name="import_done_changed">新增 %1$d 条笔记，更新 %2$d 条。</string>
+    <string name="import_new_notes">新增笔记</string>
+    <string name="import_updated_notes">更新笔记</string>
     <string name="import_count_notes">%1$d 条</string>
     <string name="import_count_files">%1$d 个</string>
     <string name="import_count_cards">%1$d 张</string>
@@ -144,6 +148,9 @@
     <string name="import_err_corrupt_detail">包文件损坏或无法读取。\n%1$s</string>
     <string name="import_err_invalid_detail">包内容不合法。\n%1$s</string>
     <string name="import_err_rejected_detail">Anki 拒绝了这次导入。\n%1$s</string>
+    <string name="import_err_permission">无法读取所选文件，请确认文件仍存在并允许访问。\n%1$s</string>
+    <string name="import_err_io_detail">读写存储失败，请检查可用空间与文件访问权限后重试。\n%1$s</string>
+    <string name="import_err_db_detail">数据库写入失败，请检查可用空间后重试。\n%1$s</string>
     <string name="import_err_failed_detail">导入失败：%1$s</string>
     <string name="import_err_open_file">无法打开所选文件</string>
 

@@ -39,6 +39,8 @@ sealed interface ImportUiState {
     data class Copying(val copied: Long, val total: Long) : ImportUiState
     data class ConfirmDuplicate(val staged: StagedPackage) : ImportUiState
     data class Importing(val stage: String, val seconds: Int) : ImportUiState
+    /** 取消请求已发出，仍占用导入入口直到旧任务真正结束。 */
+    data object Cancelling : ImportUiState
     data class Done(val result: ImportResult, val cards: Int) : ImportUiState
     data class Failed(val message: String) : ImportUiState
 }
@@ -93,6 +95,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         private set
 
     private var importJob: Job? = null
+    private var importRequestSeq = 0L
+    /** 只有当前请求可以写 importState；旧请求的取消/进度回调一律丢弃。 */
+    private var activeImportRequest = 0L
 
     /** 暂停卡片页的返回目标（可能从统计页或搜索页进入）。 */
     private var suspendedReturn by mutableStateOf(Screen.STATS)
@@ -107,7 +112,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private var exportJob: Job? = null
 
     val importBusy: Boolean
-        get() = importState is ImportUiState.Copying || importState is ImportUiState.Importing
+        get() = importState is ImportUiState.Copying ||
+            importState is ImportUiState.Importing ||
+            importState is ImportUiState.Cancelling
 
     fun openDeck(value: DeckNode) {
         deck = value
@@ -312,29 +319,55 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun startImport(uri: Uri) {
         if (importBusy || importState is ImportUiState.ConfirmDuplicate) return
+        val requestId = ++importRequestSeq
+        activeImportRequest = requestId
         importState = ImportUiState.Copying(0, 0)
         importJob = viewModelScope.launch {
             try {
                 val staged = importer.stage(uri) { copied, total ->
-                    importState = ImportUiState.Copying(copied, total)
+                    withContext(Dispatchers.Main.immediate) {
+                        if (requestId == activeImportRequest) {
+                            importState = ImportUiState.Copying(copied, total)
+                        }
+                    }
                 }
+                if (requestId != activeImportRequest) return@launch
                 if (staged.alreadyImported) {
                     importState = ImportUiState.ConfirmDuplicate(staged)
                 } else {
-                    performImport(staged)
+                    performImport(requestId, staged)
                 }
             } catch (cancelled: CancellationException) {
-                importState = ImportUiState.Idle
+                if (requestId == activeImportRequest) {
+                    importState = ImportUiState.Idle
+                    activeImportRequest = 0
+                }
                 throw cancelled
             } catch (error: ImportFailure) {
-                importState = ImportUiState.Failed(error.message.orEmpty())
+                if (requestId == activeImportRequest) {
+                    importState = ImportUiState.Failed(error.message.orEmpty())
+                    activeImportRequest = 0
+                }
+            } catch (error: SecurityException) {
+                if (requestId == activeImportRequest) {
+                    importState = ImportUiState.Failed(
+                        AppLocale.wrap(getApplication()).getString(
+                            R.string.import_err_permission,
+                            error.message ?: error::class.simpleName.orEmpty(),
+                        ),
+                    )
+                    activeImportRequest = 0
+                }
             } catch (error: Exception) {
-                importState = ImportUiState.Failed(
-                    AppLocale.wrap(getApplication()).getString(
-                        R.string.import_err_copy_failed_detail,
-                        error.message ?: error::class.simpleName.orEmpty(),
-                    ),
-                )
+                if (requestId == activeImportRequest) {
+                    importState = ImportUiState.Failed(
+                        AppLocale.wrap(getApplication()).getString(
+                            R.string.import_err_copy_failed_detail,
+                            error.message ?: error::class.simpleName.orEmpty(),
+                        ),
+                    )
+                    activeImportRequest = 0
+                }
             }
         }
     }
@@ -342,77 +375,103 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun confirmDuplicateImport() {
         if (importBusy) return
         val staged = (importState as? ImportUiState.ConfirmDuplicate)?.staged ?: return
+        val requestId = activeImportRequest.takeIf { it != 0L } ?: return
         // 先切到 Importing，避免连点两次各起一个导入协程。
         importState = ImportUiState.Importing("", 0)
         importJob = viewModelScope.launch {
-            performImport(staged)
+            performImport(requestId, staged)
         }
     }
 
     fun discardDuplicateImport() {
         val staged = (importState as? ImportUiState.ConfirmDuplicate)?.staged ?: return
         importer.discard(staged)
+        activeImportRequest = 0
         importState = ImportUiState.Idle
     }
 
     fun cancelCopy() {
+        if (importState !is ImportUiState.Copying) return
+        importState = ImportUiState.Cancelling
         importJob?.cancel()
-        importJob = null
-        importState = ImportUiState.Idle
     }
 
     fun cancelImport() {
+        if (importState !is ImportUiState.Importing) return
+        importState = ImportUiState.Cancelling
         // 只请求后端中断；实际的状态变化等 import() 抛 Interrupted 后统一处理。
         viewModelScope.launch { importer.cancel() }
     }
 
     fun resetImport() {
+        if (importBusy) return
         importJob?.cancel()
         importJob = null
+        activeImportRequest = 0
         importState = ImportUiState.Idle
     }
 
-    private suspend fun performImport(staged: StagedPackage) {
+    private suspend fun performImport(requestId: Long, staged: StagedPackage) {
+        if (requestId != activeImportRequest) return
         importState = ImportUiState.Importing("", 0)
         val ticker = viewModelScope.launch {
             var seconds = 0
             while (true) {
                 delay(1000)
                 seconds++
-                val current = importState
-                if (current is ImportUiState.Importing) {
-                    importState = current.copy(seconds = seconds)
+                if (requestId == activeImportRequest) {
+                    val current = importState
+                    if (current is ImportUiState.Importing) {
+                        importState = current.copy(seconds = seconds)
+                    }
                 }
             }
         }
         try {
             val result = importer.import(staged) { stage ->
-                val current = importState
-                if (current is ImportUiState.Importing) {
-                    importState = current.copy(stage = stage)
+                withContext(Dispatchers.Main.immediate) {
+                    if (requestId == activeImportRequest) {
+                        val current = importState
+                        if (current is ImportUiState.Importing) {
+                            importState = current.copy(stage = stage)
+                        }
+                    }
                 }
             }
             val cards = runCatching { repository.cardCount() }.getOrDefault(0)
-            importState = ImportUiState.Done(result, cards)
+            if (requestId == activeImportRequest) {
+                importState = ImportUiState.Done(result, cards)
+                activeImportRequest = 0
+            }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: ImportFailure) {
-            importState = ImportUiState.Failed(error.message.orEmpty())
+            if (requestId == activeImportRequest) {
+                importState = ImportUiState.Failed(error.message.orEmpty())
+                activeImportRequest = 0
+            }
         } catch (error: RslibException) {
-            importState = ImportUiState.Failed(userMessage(error))
+            if (requestId == activeImportRequest) {
+                importState = ImportUiState.Failed(userMessage(error))
+                activeImportRequest = 0
+            }
         } catch (error: Exception) {
-            importState = ImportUiState.Failed(
-                AppLocale.wrap(getApplication()).getString(
-                    R.string.import_err_import_failed_detail,
-                    error.message ?: error::class.simpleName.orEmpty(),
-                ),
-            )
+            if (requestId == activeImportRequest) {
+                importState = ImportUiState.Failed(
+                    AppLocale.wrap(getApplication()).getString(
+                        R.string.import_err_import_failed_detail,
+                        error.message ?: error::class.simpleName.orEmpty(),
+                    ),
+                )
+                activeImportRequest = 0
+            }
         } finally {
             ticker.cancel()
         }
     }
 
     override fun onCleared() {
+        activeImportRequest = 0
         importJob?.cancel()
         super.onCleared()
     }
@@ -420,8 +479,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun userMessage(error: RslibException): String {
         val context = AppLocale.wrap(getApplication())
         return when (error.kind) {
-            RslibException.Kind.IO_ERROR, RslibException.Kind.DB_ERROR ->
-                context.getString(R.string.import_err_corrupt_detail, error.message)
+            RslibException.Kind.IO_ERROR, RslibException.Kind.OS_ERROR ->
+                context.getString(R.string.import_err_io_detail, error.message)
+
+            RslibException.Kind.DB_ERROR ->
+                context.getString(R.string.import_err_db_detail, error.message)
 
             RslibException.Kind.INVALID_INPUT ->
                 context.getString(R.string.import_err_invalid_detail, error.message)

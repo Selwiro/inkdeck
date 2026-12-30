@@ -2,6 +2,7 @@ package ink.inkdeck.importing
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import android.net.Uri
 import ink.inkdeck.data.AnkiRepository
 import ink.inkdeck.rslib.AnkiBackend
 import ink.inkdeck.rslib.Proto
@@ -67,6 +68,26 @@ class ImportPackageTest {
             assertTrue("媒体文件应落到 collection.media：$mediaFile", mediaFile.isFile)
             assertEquals("媒体文件大小应与源一致", fixture.mediaSize, mediaFile.length())
             assertTrue("导入后的卡片字段应引用媒体文件", repo.noteFieldsContain(fixture.mediaName))
+        } finally {
+            repo.close()
+        }
+    }
+
+    @Test
+    fun stageCopiesToPrivateCacheWithRandomNameAndCleansUpAfterImport() = kotlinx.coroutines.runBlocking {
+        val fixture = buildFixture(workDir, notes = 1)
+        val repo = AnkiRepository(context, File(workDir, "target-stage"))
+        try {
+            val importer = newImporter(repo)
+            val staged = importer.stage(Uri.fromFile(fixture.packageFile))
+            assertTrue("暂存包应落在私有 cache", staged.file.isFile)
+            assertTrue("暂存名应使用随机 UUID 而非毫秒时间戳", staged.file.name.startsWith("incoming-"))
+            assertEquals(fixture.packageFile.length(), staged.sizeBytes)
+            assertFalse("首次 stage 不应判为重复", staged.alreadyImported)
+
+            val result = importer.import(staged) { }
+            assertEquals(1, result.newNotes)
+            assertFalse("导入结束后临时包应删除", staged.file.exists())
         } finally {
             repo.close()
         }

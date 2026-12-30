@@ -118,11 +118,15 @@
     <string name="import_stage_waiting">Waiting for the backend to start</string>
     <string name="import_elapsed">%1$d s elapsed</string>
     <string name="import_cancel_import">Cancel import</string>
+    <string name="import_cancelling">Cancelling…</string>
+    <string name="import_cancelling_hint">Stopping the current task and cleaning up temporary files. Please wait.</string>
     <string name="import_done">Import complete</string>
     <string name="import_done_no_change">No cards were added or updated.</string>
     <string name="import_done_skip_cleaned">All notes conflicted with the existing collection and were skipped; removed %1$d newly created empty decks.</string>
     <string name="import_done_skip">All notes conflicted with the existing collection and were skipped; nothing was added.</string>
     <string name="import_done_changed">Added %1$d notes, updated %2$d.</string>
+    <string name="import_new_notes">New notes</string>
+    <string name="import_updated_notes">Updated notes</string>
     <string name="import_count_notes">%1$d</string>
     <string name="import_count_files">%1$d</string>
     <string name="import_count_cards">%1$d</string>
@@ -152,6 +156,9 @@
     <string name="import_err_corrupt_detail">Package damaged or unreadable.\n%1$s</string>
     <string name="import_err_invalid_detail">Package contents are invalid.\n%1$s</string>
     <string name="import_err_rejected_detail">Anki rejected the import.\n%1$s</string>
+    <string name="import_err_permission">Cannot read the selected file. Check that it still exists and that file access is allowed.\n%1$s</string>
+    <string name="import_err_io_detail">Storage read/write failed. Check free space and file access, then try again.\n%1$s</string>
+    <string name="import_err_db_detail">Database write failed. Check free space and try again.\n%1$s</string>
     <string name="import_err_failed_detail">Import failed: %1$s</string>
     <string name="import_err_open_file">Could not open the selected file</string>
 
