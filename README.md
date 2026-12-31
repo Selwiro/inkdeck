@@ -269,7 +269,7 @@ adb shell am start -n ink.inkdeck/.MainActivity
 ./gradlew :app:testDebugUnitTest
 ```
 
-当前包含 **74 项 JVM 单元测试**（HTML/CSS 子集、卡片首字段预览、宽度档位、备份保留与命名、小结回退、暂停卡片映射、牌组选项映射、LaTeX 图片名解析、搜索分页、第三方许可清单等）。
+当前包含 **77 项 JVM 单元测试**（HTML/CSS 子集、卡片首字段预览、宽度档位、备份保留与命名、小结回退、暂停卡片映射、牌组选项映射、LaTeX 图片名解析、搜索分页、第三方许可清单等）。
 
 Instrumentation 测试需要模拟器或真机：
 
@@ -277,7 +277,7 @@ Instrumentation 测试需要模拟器或真机：
 ./gradlew :app:connectedDebugAndroidTest
 ```
 
-当前包含 **37 项 instrumentation 测试**（rslib 运行时通道、导入、分页浏览、复习、统计、嵌套牌组搜索，以及导出/自动备份策略、撤销、暂停卡片恢复、搁置、牌组选项、LaTeX 提取、搜索语法与自动播放设置持久化）。
+当前包含 **38 项 instrumentation 测试**（rslib 运行时通道、导入、分页浏览、复习、统计、嵌套牌组搜索，以及导出/自动备份策略、撤销、暂停卡片恢复、搁置、牌组选项、LaTeX 提取、搜索语法与自动播放设置持久化）。
 
 ### 持续集成（CI）
 

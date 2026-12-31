@@ -4,6 +4,8 @@ import java.io.File
 import java.nio.file.Files
 import java.text.SimpleDateFormat
 import java.util.Locale
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -53,6 +55,62 @@ class BackupStoreTest {
             repeat(3) { index -> File(dir, "backup-2026-11-0${index + 1}-08.00.00.colpkg").writeBytes(byteArrayOf(1)) }
             assertTrue(pruneBackups(dir, keep = 5).isEmpty())
             assertEquals(3, dir.listFiles()?.size)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun isValidColpkgAcceptsArchiveWithCollectionAndRejectsOthers() {
+        val dir = tempDir()
+        try {
+            val valid = File(dir, "valid.colpkg")
+            ZipOutputStream(valid.outputStream()).use { zip ->
+                zip.putNextEntry(ZipEntry("collection.anki2"))
+                zip.write(byteArrayOf(1))
+                zip.closeEntry()
+            }
+            assertTrue(isValidColpkg(valid))
+
+            val noCollection = File(dir, "no-collection.colpkg")
+            ZipOutputStream(noCollection.outputStream()).use { zip ->
+                zip.putNextEntry(ZipEntry("readme.txt"))
+                zip.write(byteArrayOf(1))
+                zip.closeEntry()
+            }
+            assertFalse(isValidColpkg(noCollection))
+
+            val notZip = File(dir, "not-zip.colpkg").apply { writeText("hello") }
+            assertFalse(isValidColpkg(notZip))
+            assertFalse(isValidColpkg(File(dir, "missing.colpkg")))
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun storageStatsSeparatesCollectionMediaBackupsSafetyAndCache() {
+        val dir = tempDir()
+        try {
+            val anki = File(dir, "anki").apply { mkdirs() }
+            File(anki, "collection.anki2").writeBytes(ByteArray(10))
+            File(anki, "collection.media.db2").writeBytes(ByteArray(4))
+            val media = File(anki, "collection.media").apply { mkdirs() }
+            File(media, "a.png").writeBytes(ByteArray(20))
+            File(media, "b.mp3").writeBytes(ByteArray(30))
+            val backups = File(dir, "backups").apply { mkdirs() }
+            File(backups, "backup-1.colpkg").writeBytes(ByteArray(40))
+            val safety = File(dir, "safety").apply { mkdirs() }
+            File(safety, "safety-1.colpkg").writeBytes(ByteArray(50))
+            val cache = File(dir, "cache").apply { mkdirs() }
+            File(cache, "tmp.bin").writeBytes(ByteArray(60))
+
+            val stats = StorageStatsReader.read(anki, backups, safety, cache)
+            assertEquals(14L, stats.collectionBytes)
+            assertEquals(50L, stats.mediaBytes)
+            assertEquals(40L, stats.backupBytes)
+            assertEquals(50L, stats.safetyBytes)
+            assertEquals(60L, stats.cacheBytes)
         } finally {
             dir.deleteRecursively()
         }
