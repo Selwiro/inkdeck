@@ -277,7 +277,7 @@ Instrumentation 测试需要模拟器或真机：
 ./gradlew :app:connectedDebugAndroidTest
 ```
 
-当前包含 **38 项 instrumentation 测试**（rslib 运行时通道、导入、分页浏览、复习、统计、嵌套牌组搜索，以及导出/自动备份策略、撤销、暂停卡片恢复、搁置、牌组选项、LaTeX 提取、搜索语法与自动播放设置持久化）。
+当前包含 **39 项 instrumentation 测试**（rslib 运行时通道、导入、分页浏览、复习、统计、嵌套牌组搜索，以及导出/自动备份策略、撤销、暂停卡片恢复、搁置、牌组选项、LaTeX 提取、搜索语法与自动播放设置持久化）。
 
 ### 持续集成（CI）
 

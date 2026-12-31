@@ -277,7 +277,7 @@ Instrumentation tests need an emulator or device:
 ./gradlew :app:connectedDebugAndroidTest
 ```
 
-There are **38 instrumentation tests** (rslib runtime channel, import, paged browsing, review, statistics, nested-deck search, plus export/automatic-backup policy, undo, suspended-card restore, bury, deck options, LaTeX extraction, search syntax and audio-autoplay persistence).
+There are **39 instrumentation tests** (rslib runtime channel, import, paged browsing, review, statistics, nested-deck search, plus export/automatic-backup policy, undo, suspended-card restore, bury, deck options, LaTeX extraction, search syntax and audio-autoplay persistence).
 
 ### Continuous integration
 
