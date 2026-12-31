@@ -61,7 +61,12 @@ fun SearchScreen(
             screenHeight >= 800 -> 5
             else -> 4
         }
-        (base / scale).toInt().coerceAtLeast(3)
+        measuredListCapacity(
+            windowHeightDp = screenHeight,
+            scale = scale,
+            chromeDp = 430f, // 顶栏 + 搜索输入/预设/按钮 + 分页条
+            cap = (base / scale).toInt().coerceAtLeast(3),
+        )
     }
 
     fun submit() {

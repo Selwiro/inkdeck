@@ -486,3 +486,19 @@ private fun Modifier.clickableWithoutRipple(onClick: () -> Unit): Modifier =
         val interactionSource = remember { MutableInteractionSource() }
         clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
     }
+
+
+/**
+ * 按当前窗口高度、固定界面占位（顶栏/底栏/分页条等）与字号计算一页可放下的行数。
+ * 行高沿用 InkListRow 的最小 64dp；结果不超过调用方给定的设计上限。
+ */
+internal fun measuredListCapacity(
+    windowHeightDp: Int,
+    scale: Float,
+    chromeDp: Float,
+    cap: Int,
+): Int {
+    val rowHeight = 64f * scale
+    val usable = windowHeightDp - chromeDp * scale
+    return minOf(cap, (usable / rowHeight).toInt().coerceAtLeast(1))
+}

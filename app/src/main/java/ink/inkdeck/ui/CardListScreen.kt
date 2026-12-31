@@ -43,7 +43,7 @@ fun CardListScreen(
     // 18sp 保持 6 行；大字号按屏幕高度降行，10 寸 26sp 仍为 5 行。
     val scale = LocalInkScale.current
     val screenHeight = LocalConfiguration.current.screenHeightDp
-    val perPage = if (scale <= 1.01f) {
+    val basePerPage = if (scale <= 1.01f) {
         6
     } else {
         when {
@@ -52,6 +52,12 @@ fun CardListScreen(
             else -> 3
         }
     }
+    val perPage = measuredListCapacity(
+        windowHeightDp = screenHeight,
+        scale = scale,
+        chromeDp = 144f, // 顶栏 + 分页条 + 留白
+        cap = basePerPage,
+    )
     var cardPage by remember { mutableStateOf<CardPage?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var reloadKey by remember { mutableIntStateOf(0) }

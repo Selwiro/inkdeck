@@ -56,7 +56,7 @@ fun DeckListScreen(
     // 10 寸（1208dp）26sp 仍是 5 行；小屏只在大字号时减少行数。
     val scale = LocalInkScale.current
     val screenHeight = LocalConfiguration.current.screenHeightDp
-    val perPage = if (scale <= 1.01f) {
+    val basePerPage = if (scale <= 1.01f) {
         6
     } else {
         when {
@@ -65,6 +65,12 @@ fun DeckListScreen(
             else -> 3
         }
     }
+    val perPage = measuredListCapacity(
+        windowHeightDp = screenHeight,
+        scale = scale,
+        chromeDp = 196f, // 顶栏 + 底部导航 + 分页条 + 留白
+        cap = basePerPage,
+    )
     val allDecks = decks
     // 只统计叶子牌组，避免父/子牌组重复计数；计数沿用 rslib 的每日上限。
     val dueDecks = allDecks.orEmpty().filter { it.children.isEmpty() && it.dueCount > 0 }

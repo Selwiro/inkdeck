@@ -52,7 +52,12 @@ fun SuspendedScreen(
             screenHeight >= 800 -> 5
             else -> 4
         }
-        (base / scale).toInt().coerceAtLeast(3)
+        measuredListCapacity(
+            windowHeightDp = screenHeight,
+            scale = scale,
+            chromeDp = 224f, // 顶栏 + 底部恢复按钮 + 分页条
+            cap = (base / scale).toInt().coerceAtLeast(3),
+        )
     }
 
     var page by remember { mutableIntStateOf(1) }
