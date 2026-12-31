@@ -3,6 +3,7 @@ package ink.inkdeck.ui.html
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,11 +12,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -28,14 +33,17 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import ink.inkdeck.R
 import ink.inkdeck.data.AnkiRepository
 import ink.inkdeck.data.htmlSounds
 import ink.inkdeck.ui.AudioReplayBar
+import ink.inkdeck.ui.InkOutlineButton
 import ink.inkdeck.ui.InkText
 import ink.inkdeck.ui.LocalInkBodySize
 import ink.inkdeck.ui.LocalInkColors
 import ink.inkdeck.ui.MediaImage
 import ink.inkdeck.ui.SoundButton
+import kotlin.math.ceil
 
 /**
  * 把 [MiniHtml] 解出来的块画到 Compose 上。
@@ -52,6 +60,7 @@ fun HtmlContent(
     latexSources: Map<String, String> = emptyMap(),
     scrollable: Boolean = true,
     modifier: Modifier = Modifier,
+    onLastPage: ((Boolean) -> Unit)? = null,
 ) {
     val blocks = remember(html, css, bodySizeSp) {
         MiniHtml.render(
@@ -65,24 +74,115 @@ fun HtmlContent(
     val ink = LocalInkColors.current.ink
     val soundNames = remember(html) { htmlSounds(html) }
 
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier),
-    ) {
-        if (soundNames.isNotEmpty()) {
-            AudioReplayBar(repository, soundNames)
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        val widthDp = maxWidth.value
+        val heightDp = maxHeight.value
+        val available = heightDp - if (soundNames.isNotEmpty()) 60f else 0f - 60f
+        val pages = remember(blocks, widthDp, available, bodySizeSp, scrollable) {
+            if (!scrollable || !available.isFinite() || available <= 0f) {
+                listOf(blocks)
+            } else {
+                paginateBlocks(blocks, widthDp, available, bodySizeSp)
+            }
         }
-        blocks.forEach { block ->
-            when (block) {
-                is RenderBlock.Paragraph -> ParagraphBlock(block, ink)
-                is RenderBlock.Group -> GroupBlock(block, repository, ink, latexSources)
-                is RenderBlock.Sound -> SoundButton(repository, block.name)
-                is RenderBlock.Image -> MediaImage(repository, block.name, latexSources)
-                RenderBlock.Divider -> DividerBlock(ink)
+        var page by remember(blocks, widthDp, available, bodySizeSp) { mutableIntStateOf(0) }
+        val safePage = page.coerceIn(0, pages.lastIndex)
+        LaunchedEffect(pages.size, safePage) {
+            onLastPage?.invoke(safePage >= pages.lastIndex)
+        }
+        Column(modifier = Modifier.fillMaxWidth()) {
+            if (soundNames.isNotEmpty()) {
+                AudioReplayBar(repository, soundNames)
+            }
+            pages.getOrElse(safePage) { emptyList() }.forEach { block ->
+                when (block) {
+                    is RenderBlock.Paragraph -> ParagraphBlock(block, ink)
+                    is RenderBlock.Group -> GroupBlock(block, repository, ink, latexSources)
+                    is RenderBlock.Sound -> SoundButton(repository, block.name)
+                    is RenderBlock.Image -> MediaImage(repository, block.name, latexSources)
+                    RenderBlock.Divider -> DividerBlock(ink)
+                }
+            }
+            if (pages.size > 1) {
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    InkOutlineButton(
+                        label = stringResource(R.string.page_prev),
+                        onClick = { if (safePage > 0) page = safePage - 1 },
+                        modifier = Modifier.weight(1f),
+                        textSize = 16.sp,
+                        enabled = safePage > 0,
+                    )
+                    InkText(
+                        text = stringResource(R.string.page_of, safePage + 1, pages.size),
+                        size = 14.sp,
+                        modifier = Modifier.padding(horizontal = 8.dp),
+                    )
+                    InkOutlineButton(
+                        label = stringResource(R.string.page_next),
+                        onClick = { if (safePage < pages.lastIndex) page = safePage + 1 },
+                        modifier = Modifier.weight(1f),
+                        textSize = 16.sp,
+                        enabled = safePage < pages.lastIndex,
+                    )
+                }
             }
         }
     }
+}
+
+/**
+ * 按可用高度估算切页。正文按字符数/字号估算行数，图片按固定最大高度预留；
+ * 这是无 WebView 的近似分页，单个超长块仍可能占满一页并溢出。
+ */
+private fun paginateBlocks(
+    blocks: List<RenderBlock>,
+    widthDp: Float,
+    heightDp: Float,
+    bodySizeSp: Float,
+): List<List<RenderBlock>> {
+    if (blocks.isEmpty()) return listOf(emptyList())
+    val limit = heightDp.coerceAtLeast(120f)
+    val pages = mutableListOf<MutableList<RenderBlock>>()
+    var current = mutableListOf<RenderBlock>()
+    var used = 0f
+    blocks.forEach { block ->
+        val estimated = estimateBlockHeight(block, widthDp, bodySizeSp)
+        if (current.isNotEmpty() && used + estimated > limit) {
+            pages += current
+            current = mutableListOf()
+            used = 0f
+        }
+        current += block
+        used += estimated
+    }
+    if (current.isNotEmpty()) pages += current
+    return pages.ifEmpty { listOf(emptyList()) }
+}
+
+private fun estimateBlockHeight(block: RenderBlock, widthDp: Float, bodySizeSp: Float): Float = when (block) {
+    is RenderBlock.Paragraph -> {
+        val fontSize = block.spans.maxOfOrNull { it.style.sizeSp ?: bodySizeSp } ?: bodySizeSp
+        val textLength = block.spans.sumOf { it.text.length }.coerceAtLeast(1)
+        val charsPerLine = (widthDp / (fontSize * 0.62f)).coerceAtLeast(6f)
+        val lines = ceil(textLength / charsPerLine).coerceAtLeast(1f)
+        val lineHeight = block.style.lineHeight ?: 1.35f
+        lines * fontSize * lineHeight +
+            block.style.marginTop + block.style.marginBottom + block.style.padding * 2f + 6f
+    }
+    is RenderBlock.Group -> {
+        val innerWidth = (widthDp - block.style.padding * 2f).coerceAtLeast(120f)
+        block.style.marginTop + block.style.marginBottom + block.style.padding * 2f +
+            block.blocks.fold(0f) { total, child ->
+                total + estimateBlockHeight(child, innerWidth, bodySizeSp)
+            }
+    }
+    is RenderBlock.Image -> 248f
+    is RenderBlock.Sound -> 56f
+    RenderBlock.Divider -> 26f
 }
 
 @Composable

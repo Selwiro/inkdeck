@@ -169,6 +169,7 @@
     <string name="import_err_failed_detail">匯入失敗：%1$s</string>
     <string name="import_err_open_file">無法打開所選檔案</string>
 
+    <string name="page_of">第 %1$d / %2$d 頁</string>
     <string name="media_missing_image">（缺圖：%1$s）</string>
     <string name="media_loading_image">正在載入圖片：%1$s</string>
     <string name="media_undecodable_image">（無法解碼：%1$s）</string>

@@ -178,6 +178,7 @@
     <string name="import_err_open_file">Could not open the selected file</string>
 
     <!-- Media -->
+    <string name="page_of">Page %1$d / %2$d</string>
     <string name="media_missing_image">(missing image: %1$s)</string>
     <string name="media_loading_image">Loading image: %1$s</string>
     <string name="media_undecodable_image">(cannot decode: %1$s)</string>

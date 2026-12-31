@@ -45,6 +45,7 @@ fun CardDetailScreen(
     var card by remember { mutableStateOf<RenderedCard?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var showAnswer by rememberSaveable { mutableStateOf(false) }
+    var atLastPage by remember { mutableStateOf(true) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(cardId) {
@@ -53,11 +54,13 @@ fun CardDetailScreen(
             .onFailure { error = it.message ?: it::class.simpleName }
     }
 
+    LaunchedEffect(cardId, showAnswer) { atLastPage = true }
+
     DisposableEffect(Unit) {
         // 卡片浏览页：音量下/翻页下切换问题/答案，音量上/翻页上回到问题。
         HardwareKeys.onVolumeDown = {
             val rendered = card
-            if (rendered != null && !rendered.broken) showAnswer = !showAnswer
+            if (rendered != null && !rendered.broken && atLastPage) showAnswer = !showAnswer
             true
         }
         HardwareKeys.onVolumeUp = {
@@ -108,13 +111,14 @@ fun CardDetailScreen(
                     } else {
                         InkBarAction(
                             label = stringResource(
-                            if (showAnswer) {
-                                R.string.review_back_to_question
-                            } else {
-                                R.string.review_show_answer
-                            },
-                        ),
+                                if (showAnswer) {
+                                    R.string.review_back_to_question
+                                } else {
+                                    R.string.review_show_answer
+                                },
+                            ),
                             onClick = { showAnswer = !showAnswer },
+                            enabled = showAnswer || atLastPage,
                         )
                     }
                 }
@@ -147,6 +151,7 @@ fun CardDetailScreen(
                         repository = repository,
                         bodySizeSp = LocalInkBodySize.current.value,
                         latexSources = rendered.latexSources,
+                        onLastPage = { atLastPage = it },
                     )
                 }
             }

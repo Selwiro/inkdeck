@@ -56,12 +56,19 @@ fun ReviewScreen(
     val summary = engine.summary
     val canUndo = engine.canUndo
     var brokenNotice by remember { mutableStateOf(false) }
+    var atLastPage by remember { mutableStateOf(true) }
 
     LaunchedEffect(deck.id) {
         engine.start(deck)
     }
     LaunchedEffect((current as? ReviewUiState.Showing)?.card?.cardId) {
         brokenNotice = false
+    }
+    LaunchedEffect(
+        (current as? ReviewUiState.Showing)?.card?.cardId,
+        (current as? ReviewUiState.Showing)?.answerShown,
+    ) {
+        atLastPage = true
     }
 
     DisposableEffect(Unit) {
@@ -183,11 +190,11 @@ fun ReviewScreen(
                             !current.answerShown -> InkBarAction(
                                 label = stringResource(R.string.review_show_answer),
                                 onClick = engine::showAnswer,
-                                enabled = !current.submitting,
+                                enabled = !current.submitting && atLastPage,
                             )
                             else -> RatingButtons(
                                 labels = current.card.ratingLabels,
-                                enabled = !current.submitting,
+                                enabled = !current.submitting && atLastPage,
                                 onRate = engine::rate,
                             )
                         }
@@ -256,6 +263,7 @@ fun ReviewScreen(
                         repository = repository,
                         bodySizeSp = LocalInkBodySize.current.value,
                         latexSources = current.card.latexSources,
+                        onLastPage = { atLastPage = it },
                     )
                 }
             }
