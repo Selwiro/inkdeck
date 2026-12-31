@@ -66,6 +66,12 @@ class PackageImporter(
     /** 错误文案跟随应用内语言覆盖，而不是固定的系统 Application context。 */
     private val localizedContext get() = AppLocale.wrap(appContext)
 
+    /** 早期取消：进度处理器尚未出现时先记下请求，详见 [cancel]。 */
+    @Volatile
+    private var cancelRequested = false
+    @Volatile
+    private var importStarted = false
+
     /**
      * 复制并校验一个 SAF 选中的文件。复制时同步计算 SHA-256，避免读盘两遍；
      * 每块检查协程取消与剩余空间，取消后立即停止并删除临时文件。
@@ -197,14 +203,28 @@ class PackageImporter(
         preserveScheduling: Boolean = false,
         onStage: suspend (stage: String) -> Unit = {},
     ): ImportResult = coroutineScope {
+        importStarted = false
+        var abortSent = false
         val poller = launch(Dispatchers.Default) {
             while (isActive) {
                 val stage = repository.progressStage()
-                if (stage != null) onStage(stage)
+                if (stage != null) {
+                    importStarted = true
+                    if (cancelRequested && !abortSent) {
+                        abortSent = true
+                        repository.requestAbort()
+                    }
+                    onStage(stage)
+                }
                 delay(PROGRESS_POLL_MILLIS)
             }
         }
         try {
+            if (cancelRequested) {
+                throw ImportFailure.Cancelled(
+                    localizedContext.getString(R.string.import_err_cancelled),
+                )
+            }
             val result = repository.importPackage(staged.file.absolutePath, preserveScheduling)
             store.markImported(staged)
             result
@@ -217,13 +237,26 @@ class PackageImporter(
             throw error
         } finally {
             poller.cancel()
+            cancelRequested = false
+            importStarted = false
             staged.file.delete()
             onStage("")
         }
     }
 
-    /** 请求后端在下一个检查点中断导入；事务随之回滚。 */
-    suspend fun cancel() = repository.requestAbort()
+    /**
+     * 请求后端在下一个检查点中断导入；事务随之回滚。
+     *
+     * 上游进度处理器创建时会清掉 want_abort，所以处理器尚未出现时不能直接
+     * 调 SetWantsAbort；这里先记下请求，由导入轮询在进度可见后补发。
+     */
+    suspend fun cancel() {
+        if (!importStarted) {
+            cancelRequested = true
+        } else {
+            repository.requestAbort()
+        }
+    }
 
     /** 用户拒绝重复导入时丢弃临时文件。 */
     fun discard(staged: StagedPackage) {
