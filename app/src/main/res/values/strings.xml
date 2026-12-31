@@ -186,6 +186,18 @@
     <!-- T033 Backup & export -->
     <string name="settings_more">More</string>
     <string name="settings_backup">Backup &amp; export</string>
+    <string name="settings_key_profile">Key profile: %1$s</string>
+    <string name="settings_key_test">Key test</string>
+    <string name="key_test_title">Key test</string>
+    <string name="key_test_profile">Current profile</string>
+    <string name="key_test_change_profile">Change profile</string>
+    <string name="key_test_hint">Press volume up/down, page up/down or D-pad up/down</string>
+    <string name="key_test_hint_body">The key name appears below; no page or card action is executed.</string>
+    <string name="key_test_last">Last key: %1$s</string>
+    <string name="key_test_none">No key pressed yet</string>
+    <string name="key_profile_volume">Volume keys</string>
+    <string name="key_profile_page">Page / D-pad keys</string>
+    <string name="key_profile_both">Volume + page keys</string>
     <string name="settings_storage">Media &amp; storage</string>
     <string name="storage_title">Media &amp; storage</string>
     <string name="storage_section_sizes">Storage used</string>

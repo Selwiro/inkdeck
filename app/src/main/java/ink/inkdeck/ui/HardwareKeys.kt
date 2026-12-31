@@ -16,6 +16,12 @@ object HardwareKeys {
     @Volatile
     var onVolumeUp: (() -> Boolean)? = null
 
+    /** 按键测试页使用：直接接收原始物理键，不经过上下动作映射。 */
+    @Volatile
+    var onRawKey: ((Int) -> Boolean)? = null
+
+    fun handleRaw(keyCode: Int): Boolean = onRawKey?.invoke(keyCode) == true
+
     fun hasHandler(keyCode: Int): Boolean = when (keyCode) {
         KeyEvent.KEYCODE_VOLUME_DOWN -> onVolumeDown != null
         KeyEvent.KEYCODE_VOLUME_UP -> onVolumeUp != null

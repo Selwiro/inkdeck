@@ -177,6 +177,18 @@
     <!-- T033 备份与导出 -->
     <string name="settings_more">更多</string>
     <string name="settings_backup">备份与导出</string>
+    <string name="settings_key_profile">硬件键配置：%1$s</string>
+    <string name="settings_key_test">按键测试</string>
+    <string name="key_test_title">按键测试</string>
+    <string name="key_test_profile">当前配置</string>
+    <string name="key_test_change_profile">切换配置</string>
+    <string name="key_test_hint">请按音量上/下、翻页上/下或方向键上/下</string>
+    <string name="key_test_hint_body">下方显示按键名称，不会执行翻页或评分。</string>
+    <string name="key_test_last">最近按键：%1$s</string>
+    <string name="key_test_none">还没有按键</string>
+    <string name="key_profile_volume">音量键</string>
+    <string name="key_profile_page">翻页/方向键</string>
+    <string name="key_profile_both">音量键 + 翻页键</string>
     <string name="settings_storage">媒体与空间</string>
     <string name="storage_title">媒体与空间</string>
     <string name="storage_section_sizes">存储占用</string>

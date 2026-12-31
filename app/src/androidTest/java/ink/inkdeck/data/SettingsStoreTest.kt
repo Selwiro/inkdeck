@@ -30,4 +30,23 @@ class SettingsStoreTest {
             context.getSharedPreferences(prefsName, Context.MODE_PRIVATE).edit().clear().commit()
         }
     }
+
+    @Test
+    fun keyProfileCyclesAndPersistsAcrossInstances() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefsName = "test_key_profile_${System.nanoTime()}"
+        try {
+            val store = SettingsStore(context, prefsName)
+            assertTrue(store.keyProfile == SettingsStore.KEY_PROFILE_VOLUME)
+            assertTrue(store.cycleKeyProfile() == SettingsStore.KEY_PROFILE_PAGE)
+            assertTrue(store.cycleKeyProfile() == SettingsStore.KEY_PROFILE_BOTH)
+            assertTrue(store.cycleKeyProfile() == SettingsStore.KEY_PROFILE_VOLUME)
+            store.cycleKeyProfile() // page
+
+            val reopened = SettingsStore(context, prefsName)
+            assertTrue("重启后应保持翻页键配置", reopened.keyProfile == SettingsStore.KEY_PROFILE_PAGE)
+        } finally {
+            context.getSharedPreferences(prefsName, Context.MODE_PRIVATE).edit().clear().commit()
+        }
+    }
 }

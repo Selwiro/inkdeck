@@ -46,6 +46,12 @@ class SettingsStore(
     var audioAutoplay by mutableStateOf(prefs.getBoolean(KEY_AUDIO_AUTOPLAY, true))
         private set
 
+    /** 硬件键配置：volume（音量键）、page（翻页/方向键）、both（两者都接收）。 */
+    var keyProfile by mutableStateOf(
+        prefs.getString(KEY_KEY_PROFILE, KEY_PROFILE_VOLUME) ?: KEY_PROFILE_VOLUME,
+    )
+        private set
+
     /** 是否比本机默认字号更大（用于需要按字号降密度的版式）。 */
     val isLargeFont: Boolean get() = fontSizeSp > deviceDefaultFontSizeSp
 
@@ -91,6 +97,17 @@ class SettingsStore(
         prefs.edit { putBoolean(KEY_AUDIO_AUTOPLAY, enabled) }
     }
 
+    fun cycleKeyProfile(): String {
+        val next = when (keyProfile) {
+            KEY_PROFILE_VOLUME -> KEY_PROFILE_PAGE
+            KEY_PROFILE_PAGE -> KEY_PROFILE_BOTH
+            else -> KEY_PROFILE_VOLUME
+        }
+        keyProfile = next
+        prefs.edit { putString(KEY_KEY_PROFILE, next) }
+        return next
+    }
+
     companion object {
         /** 三档字号（验收要求 18/22/26sp）。 */
         val FONT_SIZES = listOf(18, 22, 26)
@@ -102,5 +119,10 @@ class SettingsStore(
         private const val KEY_FONT_SIZE = "font_size_sp"
         private const val KEY_CONTRAST = "contrast"
         private const val KEY_AUDIO_AUTOPLAY = "audio_autoplay"
+        private const val KEY_KEY_PROFILE = "key_profile"
+
+        const val KEY_PROFILE_VOLUME = "volume"
+        const val KEY_PROFILE_PAGE = "page"
+        const val KEY_PROFILE_BOTH = "both"
     }
 }

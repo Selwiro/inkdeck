@@ -24,6 +24,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.ViewModelProvider
 import ink.inkdeck.data.AppLocale
+import ink.inkdeck.data.SettingsStore
 import ink.inkdeck.ui.AboutScreen
 import ink.inkdeck.ui.BackupScreen
 import ink.inkdeck.ui.CardDetailScreen
@@ -37,6 +38,7 @@ import ink.inkdeck.ui.ImportScreen
 import ink.inkdeck.ui.InkNavBar
 import ink.inkdeck.ui.InkTab
 import ink.inkdeck.ui.InkTheme
+import ink.inkdeck.ui.KeyTestScreen
 import ink.inkdeck.ui.ReviewScreen
 import ink.inkdeck.ui.SearchScreen
 import ink.inkdeck.ui.SettingsScreen
@@ -188,6 +190,7 @@ class MainActivity : ComponentActivity() {
                                 onOpenBackup = viewModel::openBackup,
                                 onOpenAbout = viewModel::openAbout,
                                 onOpenStorage = viewModel::openStorage,
+                                onOpenKeyTest = viewModel::openKeyTest,
                                 onBack = null,
                             )
 
@@ -202,6 +205,11 @@ class MainActivity : ComponentActivity() {
                             )
 
                             Screen.ABOUT -> AboutScreen(onBack = viewModel::back)
+
+                            Screen.KEY_TEST -> KeyTestScreen(
+                                settings = settings,
+                                onBack = viewModel::back,
+                            )
 
                             Screen.STORAGE -> StorageScreen(
                                 repository = app.repository,
@@ -306,6 +314,35 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        val isHardwareKey = keyCode == KeyEvent.KEYCODE_VOLUME_UP ||
+            keyCode == KeyEvent.KEYCODE_VOLUME_DOWN ||
+            keyCode == KeyEvent.KEYCODE_PAGE_UP ||
+            keyCode == KeyEvent.KEYCODE_PAGE_DOWN ||
+            keyCode == KeyEvent.KEYCODE_DPAD_UP ||
+            keyCode == KeyEvent.KEYCODE_DPAD_DOWN ||
+            keyCode == KeyEvent.KEYCODE_DPAD_CENTER ||
+            keyCode == KeyEvent.KEYCODE_CAMERA
+        if (isHardwareKey && HardwareKeys.onRawKey != null) {
+            if ((event?.repeatCount ?: 0) > 0) return true
+            HardwareKeys.handleRaw(keyCode)
+            return true
+        }
+
+        val profile = (application as InkdeckApp).settings.keyProfile
+        val isVolume = keyCode == KeyEvent.KEYCODE_VOLUME_UP ||
+            keyCode == KeyEvent.KEYCODE_VOLUME_DOWN
+        val isPaging = keyCode == KeyEvent.KEYCODE_PAGE_UP ||
+            keyCode == KeyEvent.KEYCODE_PAGE_DOWN ||
+            keyCode == KeyEvent.KEYCODE_DPAD_UP ||
+            keyCode == KeyEvent.KEYCODE_DPAD_DOWN
+        val allowed = when (profile) {
+            SettingsStore.KEY_PROFILE_VOLUME -> isVolume
+            SettingsStore.KEY_PROFILE_PAGE -> isPaging
+            SettingsStore.KEY_PROFILE_BOTH -> isVolume || isPaging
+            else -> isVolume
+        }
+        if (!allowed) return super.onKeyDown(keyCode, event)
+
         val routedKey = when (keyCode) {
             KeyEvent.KEYCODE_VOLUME_DOWN,
             KeyEvent.KEYCODE_PAGE_DOWN,

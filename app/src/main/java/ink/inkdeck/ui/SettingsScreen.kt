@@ -37,6 +37,7 @@ fun SettingsScreen(
     onOpenBackup: () -> Unit,
     onOpenAbout: () -> Unit,
     onOpenStorage: () -> Unit,
+    onOpenKeyTest: () -> Unit,
     onBack: (() -> Unit)? = null,
 ) {
     var page by remember { mutableIntStateOf(1) }
@@ -86,6 +87,7 @@ fun SettingsScreen(
                 onOpenBackup = onOpenBackup,
                 onOpenAbout = onOpenAbout,
                 onOpenStorage = onOpenStorage,
+                onOpenKeyTest = onOpenKeyTest,
             )
         }
     }
@@ -158,6 +160,12 @@ private fun DisplaySettings(
     }
 }
 
+internal fun keyProfileLabel(profile: String): Int = when (profile) {
+    SettingsStore.KEY_PROFILE_PAGE -> R.string.key_profile_page
+    SettingsStore.KEY_PROFILE_BOTH -> R.string.key_profile_both
+    else -> R.string.key_profile_volume
+}
+
 @Composable
 private fun MoreSettings(
     settings: SettingsStore,
@@ -165,6 +173,7 @@ private fun MoreSettings(
     onOpenBackup: () -> Unit,
     onOpenAbout: () -> Unit,
     onOpenStorage: () -> Unit,
+    onOpenKeyTest: () -> Unit,
 ) {
     InkSectionTitle(stringResource(R.string.settings_refresh))
     Spacer(Modifier.height(inkDp(8.dp)))
@@ -182,6 +191,24 @@ private fun MoreSettings(
         ),
         onClick = { settings.updateAudioAutoplay(!settings.audioAutoplay) },
         modifier = Modifier.fillMaxWidth(),
+    )
+
+    Spacer(Modifier.height(inkDp(12.dp)))
+    InkOutlineButton(
+        label = stringResource(
+            R.string.settings_key_profile,
+            stringResource(keyProfileLabel(settings.keyProfile)),
+        ),
+        onClick = { settings.cycleKeyProfile() },
+        modifier = Modifier.fillMaxWidth(),
+        textSize = 16.sp,
+    )
+    Spacer(Modifier.height(inkDp(8.dp)))
+    InkOutlineButton(
+        label = stringResource(R.string.settings_key_test),
+        onClick = onOpenKeyTest,
+        modifier = Modifier.fillMaxWidth(),
+        textSize = 16.sp,
     )
 
     Spacer(Modifier.height(inkDp(12.dp)))
