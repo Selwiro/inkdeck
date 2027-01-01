@@ -39,9 +39,14 @@ fun SyncScreen(
     var password by remember { mutableStateOf("") }
 
     LaunchedEffect(state) {
-        if (state is SyncState.Success && state.collectionReplaced) {
-            viewModel.resetAfterCollectionChange()
+        if (state is SyncState.Success) {
+            viewModel.invalidateSearch()
+            if (state.collectionReplaced) viewModel.resetAfterCollectionChange()
         }
+    }
+    LaunchedEffect(auth) {
+        // 登录成功或退出后都不再把密码留在内存/输入框中。
+        password = ""
     }
 
     InkPageScaffold(
@@ -104,7 +109,7 @@ private fun LoginSection(
     if (state is SyncState.Failed) {
         Spacer(Modifier.height(inkDp(12.dp)))
         InkText(
-            text = stringResource(R.string.sync_failed, state.message),
+            text = syncFailureText(state.message),
             size = 16.sp,
         )
     }
@@ -215,7 +220,7 @@ private fun LoggedInSection(
         }
         is SyncState.Success -> InkText(text = state.message, size = 18.sp)
         is SyncState.Failed -> InkText(
-            text = stringResource(R.string.sync_failed, state.message),
+            text = syncFailureText(state.message),
             size = 16.sp,
         )
         else -> Unit
@@ -256,4 +261,19 @@ private fun LoggedInSection(
             modifier = Modifier.fillMaxWidth(),
         )
     }
+}
+
+
+@Composable
+private fun syncFailureText(message: String): String {
+    val res = when (message.substringBefore(':', missingDelimiterValue = "")) {
+        "NETWORK_ERROR" -> R.string.sync_error_network
+        "SYNC_AUTH_ERROR" -> R.string.sync_error_auth
+        "SYNC_SERVER_MESSAGE" -> R.string.sync_error_server
+        "SYNC_OTHER_ERROR" -> R.string.sync_error_other
+        "INTERRUPTED" -> R.string.sync_error_interrupted
+        "IO_ERROR", "OS_ERROR" -> R.string.sync_error_network
+        else -> null
+    }
+    return if (res != null) stringResource(res) else stringResource(R.string.sync_failed, message)
 }

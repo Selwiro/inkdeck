@@ -170,6 +170,19 @@ class SyncEngineTest {
     }
 
     @Test
+    fun mediaSyncErrorFailsTheSync() = runBlocking {
+        val data = FakeData()
+        data.mediaStatuses = ArrayDeque<Result<MediaSyncSnapshot>>().apply {
+            addLast(Result.failure(IllegalStateException("media failed")))
+        }
+        val engine = engine(data)
+        engine.login("u", "p")
+        engine.sync()
+        awaitState(engine) { it is SyncState.Failed }
+        assertTrue((engine.state as SyncState.Failed).message.contains("media failed"))
+    }
+
+    @Test
     fun loginFailureShowsError() {
         val data = FakeData()
         data.loginResult = Result.failure(IllegalStateException("bad password"))

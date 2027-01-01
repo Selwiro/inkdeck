@@ -226,6 +226,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         screen = Screen.SYNC
     }
 
+    /** 集合内容被导入/同步改变后，旧的检索结果与缓存不再可信。 */
+    fun invalidateSearch() {
+        searchInput = ""
+        searchRequestQuery = null
+        searchData = null
+        searchError = null
+        searchSelected = null
+        searchLoading = false
+    }
+
     /** 全量下载/恢复集合后清空页面状态，回牌组首页。 */
     fun resetAfterCollectionChange() {
         deck = null
@@ -233,11 +243,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         optionsDeck = null
         cardPage = 1
         deckPage = 1
-        searchInput = ""
-        searchRequestQuery = null
-        searchData = null
-        searchError = null
-        searchSelected = null
+        invalidateSearch()
         screen = Screen.DECKS
     }
 
@@ -441,6 +447,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             optionsDeck = null
             cardPage = 1
             deckPage = 1
+            invalidateSearch()
             refreshBackupSummary()
             screen = Screen.DECKS
         }
@@ -598,6 +605,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             })
             val cards = runCatching { repository.cardCount() }.getOrDefault(0)
             if (requestId == activeImportRequest) {
+                invalidateSearch()
                 importState = ImportUiState.Done(result, cards)
                 activeImportRequest = 0
             }

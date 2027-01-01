@@ -25,15 +25,15 @@ adb shell am instrument -w -e class ink.inkdeck.data.SyncLoginIntegrationTest \
 - [x] 设置第 2 页出现「AnkiWeb 同步」入口，18sp 下无裁切。
 - [x] 进入同步页显示邮箱/密码输入与登录按钮（未登录时）；无 `FATAL EXCEPTION`。
 - [x] `./gradlew testDebugUnitTest` / `connectedDebugAndroidTest` 通过。
-- [ ] 未在 UI 中手动输入账号/密码点击登录（凭据只用于 instrumentation 集成测试）。
-- [ ] 未手动点按同步/取消/全量确认/媒体进度/退出登录；未在 26sp 小屏逐页核对同步页。
+- [x] 在 UI 中手动输入测试账号/密码登录成功；点击「立即同步」得到「没有需要同步的更改」；点击「退出登录」回到登录页且密码输入框已清空（修复了退出后密码仍留在输入框的问题）。
+- [ ] 未手动点按取消/全量确认/媒体进度；未在 26sp 小屏逐页核对同步页。
 
 ## 未验证 / 遗留
 
 - 未验证两个真实设备/两个方向的完整换机流程（上传后新设备下载）。
 - 未验证真实 `FULL_SYNC` 时上传/下载两个选项、`server_message`、`new_endpoint`、媒体同步失败/取消后的文件状态。
 - 未做大量媒体/慢网络/断网重试；未做普通同步 `LatestProgress` 阶段的实时 UI 更新（引擎已封装，UI 目前只显示集合/媒体两态）。
-- 同步页错误文案多为后端原文（英文），三语映射未做。
+- 同步错误已按 NETWORK/AUTH/SERVER/OTHER/INTERRUPTED 分类做三语映射；`serverMessage` 原文仍直接展示。
 - 仅手动同步；后台自动同步未实现，符合已确认范围。
 
 ## 凭据与隐私

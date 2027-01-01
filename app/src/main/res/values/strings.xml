@@ -220,6 +220,11 @@
     <string name="sync_download">Download from AnkiWeb</string>
     <string name="sync_server_message">Server: %1$s</string>
     <string name="sync_failed">Sync failed: %1$s</string>
+    <string name="sync_error_network">Network unavailable. Check the connection and try again.</string>
+    <string name="sync_error_auth">AnkiWeb login was rejected. Sign out and sign in again.</string>
+    <string name="sync_error_server">AnkiWeb returned an error. Try again later.</string>
+    <string name="sync_error_other">Sync failed. Try again later.</string>
+    <string name="sync_error_interrupted">Sync was cancelled.</string>
     <string name="sync_dismiss">Dismiss</string>
     <string name="settings_storage">Media &amp; storage</string>
     <string name="storage_title">Media &amp; storage</string>

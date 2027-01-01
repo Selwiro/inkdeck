@@ -211,6 +211,11 @@
     <string name="sync_download">從 AnkiWeb 下載</string>
     <string name="sync_server_message">伺服器訊息：%1$s</string>
     <string name="sync_failed">同步失敗：%1$s</string>
+    <string name="sync_error_network">網路不可用，請檢查連線後重試。</string>
+    <string name="sync_error_auth">AnkiWeb 登入被拒絕，請登出後重新登入。</string>
+    <string name="sync_error_server">AnkiWeb 回傳伺服器錯誤，請稍後重試。</string>
+    <string name="sync_error_other">同步失敗，請稍後重試。</string>
+    <string name="sync_error_interrupted">同步已取消。</string>
     <string name="sync_dismiss">知道了</string>
     <string name="settings_storage">媒體與空間</string>
     <string name="storage_title">媒體與空間</string>
