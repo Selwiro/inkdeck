@@ -5,7 +5,7 @@
 
 ## 自动化
 
-- `./gradlew testDebugUnitTest`：**86 项通过**（含 `SyncEngineTest` 7 项：登录/登出、普通同步+媒体、全量下载安全备份与替换、全量上传、下载失败回退、中止、登录失败）。
+- `./gradlew testDebugUnitTest`：**87 项通过**（含 `SyncEngineTest` 7 项：登录/登出、普通同步+媒体、全量下载安全备份与替换、全量上传、下载失败回退、中止、登录失败）。
 - `./gradlew connectedDebugAndroidTest`：**41 项通过**（含 `SyncAuthStoreTest` 加密存储）；正常运行时真实账号用例因没有凭据文件而自动跳过。
 - `SyncLoginIntegrationTest` 需要真实 AnkiWeb 账号；只有把本机 `ankiweb-test.env`（仓库外、权限 600）临时推到应用 cache 才会执行，测后删除，不进入 CI、不写日志。
 

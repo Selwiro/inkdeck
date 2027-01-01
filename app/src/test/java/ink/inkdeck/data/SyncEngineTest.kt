@@ -172,6 +172,24 @@ class SyncEngineTest {
     }
 
     @Test
+    fun fullSyncAllowsUploadWhenBothDirectionsAllowedAndKeepsServerMessage() = runBlocking {
+        val data = FakeData()
+        val host = FakeHost()
+        data.syncResult = Result.success(
+            SyncCollectionResult(SyncRequired.FULL_SYNC, 9, "server notice", null, 1),
+        )
+        val engine = engine(data, host = host)
+        engine.login("u", "p")
+        engine.sync()
+        awaitState(engine) { it is SyncState.FullSyncRequired }
+        assertEquals("server notice", engine.serverMessage)
+        engine.confirmFullSync(upload = true)
+        awaitState(engine) { it is SyncState.Success }
+        assertEquals(listOf(true to 9), data.fullCalls)
+        assertEquals(0, host.backups)
+    }
+
+    @Test
     fun fullDownloadFailureRestoresSafetyBackup() = runBlocking {
         val data = FakeData()
         val host = FakeHost()

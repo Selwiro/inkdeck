@@ -270,7 +270,7 @@ adb shell am start -n ink.inkdeck/.MainActivity
 ./gradlew :app:testDebugUnitTest
 ```
 
-The project currently has **86 JVM unit tests** (HTML/CSS subset, first-field preview, width classes, backup retention and filenames, round-summary rollback, suspended-card mapping, deck-option mapping, LaTeX image-name resolution, search pagination, third-party license list and more).
+The project currently has **87 JVM unit tests** (HTML/CSS subset, first-field preview, width classes, backup retention and filenames, round-summary rollback, suspended-card mapping, deck-option mapping, LaTeX image-name resolution, search pagination, third-party license list and more).
 
 Instrumentation tests need an emulator or device:
 
