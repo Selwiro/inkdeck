@@ -5,7 +5,7 @@
 
 ## 自动化
 
-- `./gradlew testDebugUnitTest`：**85 项通过**（含 `SyncEngineTest` 7 项：登录/登出、普通同步+媒体、全量下载安全备份与替换、全量上传、下载失败回退、中止、登录失败）。
+- `./gradlew testDebugUnitTest`：**86 项通过**（含 `SyncEngineTest` 7 项：登录/登出、普通同步+媒体、全量下载安全备份与替换、全量上传、下载失败回退、中止、登录失败）。
 - `./gradlew connectedDebugAndroidTest`：**41 项通过**（含 `SyncAuthStoreTest` 加密存储）；正常运行时真实账号用例因没有凭据文件而自动跳过。
 - `SyncLoginIntegrationTest` 需要真实 AnkiWeb 账号；只有把本机 `ankiweb-test.env`（仓库外、权限 600）临时推到应用 cache 才会执行，测后删除，不进入 CI、不写日志。
 
@@ -30,8 +30,9 @@ adb shell am instrument -w -e class ink.inkdeck.data.SyncLoginIntegrationTest \
 
 ## 未验证 / 遗留
 
-- 未验证两个真实设备/两个方向的完整换机流程（上传后新设备下载）。
-- 未验证真实 `FULL_SYNC` 时上传/下载两个选项、`server_message`、`new_endpoint`、媒体同步失败/取消后的文件状态。
+- [x] 已验证两个真实设备/两个方向：A 端写入 1 张卡 → FULL_UPLOAD → B 端空库 → FULL_DOWNLOAD，B 拿到 1 张卡。
+- 关键发现：AnkiWeb 首次同步会返回账号专属 `new_endpoint`；全量上传/下载和媒体同步必须立即使用新地址，否则会报 `HttpError 400 missing original size`。已改为先保存/切换 endpoint，再显式调用媒体同步（不再使用 SyncCollection 内置的旧地址媒体任务）。
+- 已验证 `new_endpoint` 首次同步路径；未验证真实 `FULL_SYNC` 双选项、`server_message`、媒体同步失败/取消后的文件状态。
 - 未做大量媒体/慢网络/断网重试；未做普通同步 `LatestProgress` 阶段的实时 UI 更新（引擎已封装，UI 目前只显示集合/媒体两态）。
 - 同步错误已按 NETWORK/AUTH/SERVER/OTHER/INTERRUPTED 分类做三语映射；`serverMessage` 原文仍直接展示。
 - 仅手动同步；后台自动同步未实现，符合已确认范围。

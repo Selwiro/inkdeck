@@ -41,6 +41,7 @@ interface SyncDataSource {
     suspend fun syncCollection(auth: SyncAuthConfig, syncMedia: Boolean = true): SyncCollectionResult
     suspend fun fullUploadOrDownload(auth: SyncAuthConfig, upload: Boolean, serverUsn: Int? = null)
     suspend fun mediaSyncStatus(): MediaSyncSnapshot
+    suspend fun syncMedia(auth: SyncAuthConfig)
     suspend fun abortSync()
     suspend fun abortMediaSync()
 }
@@ -140,11 +141,15 @@ class SyncEngine(
         state = SyncState.Syncing
         job = scope.launch {
             try {
-                val result = data.syncCollection(currentAuth, syncMedia = true)
+                // 不使用 SyncCollection 内置的媒体同步：首次同步可能返回账号专属
+                // endpoint，内置任务会继续用旧地址；这里先更新 endpoint，再显式同步媒体。
+                val result = data.syncCollection(currentAuth, syncMedia = false)
                 if (!result.newEndpoint.isNullOrBlank()) updateEndpoint(result.newEndpoint)
+                val authForMedia = auth ?: currentAuth
                 serverMessage = result.serverMessage.ifBlank { null }
                 when (result.required) {
                     SyncRequired.NO_CHANGES, SyncRequired.NORMAL_SYNC -> {
+                        data.syncMedia(authForMedia)
                         state = SyncState.SyncingMedia
                         waitForMedia()
                         state = SyncState.Success(
@@ -258,6 +263,8 @@ class RepositorySyncDataSource(private val repository: AnkiRepository) : SyncDat
         repository.fullUploadOrDownload(auth, upload, serverUsn)
 
     override suspend fun mediaSyncStatus(): MediaSyncSnapshot = repository.mediaSyncStatus()
+
+    override suspend fun syncMedia(auth: SyncAuthConfig) = repository.syncMedia(auth)
 
     override suspend fun abortSync() = repository.abortSync()
 

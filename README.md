@@ -270,7 +270,7 @@ adb shell am start -n ink.inkdeck/.MainActivity
 ./gradlew :app:testDebugUnitTest
 ```
 
-当前包含 **85 项 JVM 单元测试**（HTML/CSS 子集、卡片首字段预览、宽度档位、备份保留与命名、小结回退、暂停卡片映射、牌组选项映射、LaTeX 图片名解析、搜索分页、第三方许可清单等）。
+当前包含 **86 项 JVM 单元测试**（HTML/CSS 子集、卡片首字段预览、宽度档位、备份保留与命名、小结回退、暂停卡片映射、牌组选项映射、LaTeX 图片名解析、搜索分页、第三方许可清单等）。
 
 Instrumentation 测试需要模拟器或真机：
 

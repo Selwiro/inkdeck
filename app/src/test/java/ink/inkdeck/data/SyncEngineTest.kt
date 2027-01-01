@@ -24,6 +24,8 @@ class SyncEngineTest {
         val fullCalls = mutableListOf<Pair<Boolean, Int?>>()
         var abortSyncCalls = 0
         var abortMediaCalls = 0
+        var mediaSyncCalls = 0
+        var lastMediaEndpoint: String? = null
 
         override suspend fun login(username: String, password: String, endpoint: String?): SyncAuthConfig =
             loginResult.getOrThrow()
@@ -39,6 +41,11 @@ class SyncEngineTest {
         override suspend fun mediaSyncStatus(): MediaSyncSnapshot =
             (mediaStatuses.removeFirstOrNull() ?: Result.success(MediaSyncSnapshot(false, "1", "", "")))
                 .getOrThrow()
+
+        override suspend fun syncMedia(auth: SyncAuthConfig) {
+            mediaSyncCalls++
+            lastMediaEndpoint = auth.endpoint
+        }
 
         override suspend fun abortSync() { abortSyncCalls++ }
         override suspend fun abortMediaSync() { abortMediaCalls++ }
@@ -101,6 +108,7 @@ class SyncEngineTest {
         engine.sync()
         awaitState(engine) { it is SyncState.Success }
         assertEquals("2", engine.mediaProgress?.added)
+        assertEquals(1, data.mediaSyncCalls)
     }
 
     @Test
@@ -122,6 +130,28 @@ class SyncEngineTest {
         assertEquals(1, host.replaced)
         assertEquals(listOf(false to 42), data.fullCalls)
         assertTrue((engine.state as SyncState.Success).collectionReplaced)
+    }
+
+    @Test
+    fun newEndpointFromFirstSyncIsUsedForMediaSync() = runBlocking {
+        val data = FakeData()
+        data.syncResult = Result.success(
+            SyncCollectionResult(
+                SyncRequired.NORMAL_SYNC,
+                0,
+                "",
+                "https://sync12.ankiweb.net/",
+                1,
+            ),
+        )
+        val storage = FakeStorage()
+        val engine = engine(data, storage)
+        engine.login("u", "p")
+        engine.sync()
+        awaitState(engine) { it is SyncState.Success }
+        assertEquals("https://sync12.ankiweb.net/", engine.auth?.endpoint)
+        assertEquals("https://sync12.ankiweb.net/", data.lastMediaEndpoint)
+        assertEquals("https://sync12.ankiweb.net/", storage.value?.endpoint)
     }
 
     @Test
