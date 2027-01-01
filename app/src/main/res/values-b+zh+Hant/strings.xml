@@ -315,6 +315,8 @@
     <string name="about_version">版本</string>
     <string name="about_version_value">%1$s（建置 %2$d）</string>
     <string name="about_rslib_tag">rslib 上游：%1$s</string>
+    <string name="about_sync_title">AnkiWeb 同步</string>
+    <string name="about_sync_body">在設定中可選啟用，僅手動同步。不儲存密碼，host key 加密儲存在本機。</string>
     <string name="about_license_title">授權</string>
     <string name="about_license_body">紙屏牌組以 GNU AGPL-3.0-or-later 發布。你可以再分發與修改，原始碼須以同一授權保持可得。</string>
     <string name="about_source_title">原始碼位址</string>

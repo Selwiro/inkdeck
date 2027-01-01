@@ -14,10 +14,11 @@ Inkdeck is an unofficial Anki-compatible client for e-ink Android devices; not a
 
 纸屏牌组（Inkdeck）是一款为 Android 墨水屏设备重做的 Anki 兼容背诵客户端。导入 `.apkg` 牌组后，可以分页浏览牌组与卡片、按 Anki 调度四档评分、查看今日统计；卡片里的图片与音频也能直接显示和播放。
 
-当前 0.1.1（开发中，未发布）本地功能不联网、无账号、无广告与埋点，牌组与学习记录只保存在本机；已为二期 AnkiWeb 同步预留 INTERNET 权限与 TLS 基础设施，同步入口尚未开放。界面按墨水屏的刷新与对比度特性重做：无动画、无涟漪、固定白底黑字、整页重绘；调度与数据模型复用 Anki 官方 Rust 后端 rslib，间隔与到期结果与官方客户端一致。
+当前 0.2.0（开发中，未发布）本地功能不联网、无账号、无广告与埋点，牌组与学习记录只保存在本机；支持可选的 AnkiWeb 手动同步（在设置中登录后由用户触发，密码不保存，host key 加密保存）。界面按墨水屏的刷新与对比度特性重做：无动画、无涟漪、固定白底黑字、整页重绘；调度与数据模型复用 Anki 官方 Rust 后端 rslib，间隔与到期结果与官方客户端一致。
 
 ## 应用特点
 
+- **可选 AnkiWeb 同步：** 仅手动，在设置中登录后触发；不保存密码，host key 加密保存；全量同步先确认，下载前自动做安全备份。
 - **本地优先：** 当前版本不注册、不登录、不申请网络权限，牌组、媒体与学习记录都留在应用私有目录；二期接入 AnkiWeb 官方同步后，可按需开启账号与联网。
 - **复用官方调度：** 导入、到期队列、SM-2 / FSRS 与评分间隔都交给 rslib，跟随牌组原配置，不在应用内改写学习节奏。
 - **为墨水屏重做：** 无动画、无涟漪、无 Spinner；固定白底黑字；翻卡与页面切换整页重绘，可手动整屏刷新清残影。
@@ -102,7 +103,7 @@ Inkdeck is an unofficial Anki-compatible client for e-ink Android devices; not a
 - **自动备份：** 应用回到前台时每天一次调用 `CollectionService.CreateBackup`，写入应用私有 `files/backups/`，只保留最近 5 份；备份页第 1 页显示最近备份时间、完整路径与保留份数，并可手动「立即备份」。
 - **导出牌组 `.apkg`：** 备份页第 2 页，范围是最近打开的当前牌组（未选择时为整个集合）；固定带上学习进度、牌组配置与媒体，桌面 Anki 导入后到期 / 间隔与媒体都在。
 - **导出整库 `.colpkg`：** 含媒体，用于换机或回迁桌面 Anki；导出在后台执行，可返回继续复习，失败只在备份页提示。
-- **关于：** 版本来自 `BuildConfig`（当前 `0.1.1 (2)`）；列出 rslib / Anki（AGPL-3.0-or-later）、AndroidX / Compose（Apache-2.0）、Protocol Buffers（BSD-3-Clause）、Kotlin / Coroutines（Apache-2.0），并为 0.2 的 JLaTeXMath（GPL-2.0-or-later）与内置开源字体预留条目。许可全文见 [`docs/licenses/`](docs/licenses/THIRD_PARTY_NOTICES.md)。
+- **关于：** 版本来自 `BuildConfig`（当前 `0.2.0 (3)`）；列出 rslib / Anki（AGPL-3.0-or-later）、AndroidX / Compose（Apache-2.0）、Protocol Buffers（BSD-3-Clause）、Kotlin / Coroutines（Apache-2.0），并为 JLaTeXMath（GPL-2.0-or-later）与内置开源字体预留条目。许可全文见 [`docs/licenses/`](docs/licenses/THIRD_PARTY_NOTICES.md)。
 
 ### 卡片渲染与媒体
 
@@ -117,7 +118,7 @@ Inkdeck is an unofficial Anki-compatible client for e-ink Android devices; not a
 
 ## 获取与安装
 
-当前开发版本为 **0.1.1（versionCode 2，未发布）**；0.1.0 已完成墨案 InkPad X 一期真机验收，并以**测试版（pre-release）**发布。已发布的 0.1.0 下载：
+当前开发版本为 **0.2.0（versionCode 3，未发布）**；0.1.0 已完成墨案 InkPad X 一期真机验收，并以**测试版（pre-release）**发布。已发布的 0.1.0 下载：
 
 - [arm64-v8a APK](https://github.com/Selwiro/inkdeck/releases/download/v0.1.0/inkdeck-0.1.0-arm64-v8a.apk)
 - [armeabi-v7a APK](https://github.com/Selwiro/inkdeck/releases/download/v0.1.0/inkdeck-0.1.0-armeabi-v7a.apk)
@@ -141,8 +142,8 @@ Debug 包只含 arm64-v8a，适合日常调试；Release 包可按 ABI 拆分，
 | 项目 | 处理方式 |
 |---|---|
 | 数据存储 | 应用私有目录 `files/anki/` 下的牌组库与 `collection.media/` |
-| 网络 | 开发分支已声明 `INTERNET` 权限，用于可选的 AnkiWeb 同步基础设施；同步功能开发中，当前未登录/未触发同步时应用不主动联网 |
-| 账号 | 0.1.1 无账号、无订阅、无广告、无埋点统计；二期接入 AnkiWeb 后使用 AnkiWeb 账号登录 |
+| 网络 | 仅可选的 AnkiWeb 手动同步使用 `INTERNET` 访问 `sync.ankiweb.net`；未登录/未触发同步时应用不主动联网 |
+| 账号 | 0.2.0 支持可选 AnkiWeb 账号；无其他账号、订阅、广告或埋点；退出登录会清除本机令牌 |
 | `.apkg` 导入 | 在设备端复制、校验、解析；临时包在导入后清理 |
 | 卡片媒体 | 图片与音频随包入库，渲染时直接读本地文件 |
 | 自动备份 | 应用回到前台时每天一次，写入应用私有 `files/backups/`（无媒体 `.colpkg`），按文件名只保留最近 5 份；不上传、不联网 |
@@ -155,7 +156,7 @@ Debug 包只含 arm64-v8a，适合日常调试；Release 包可按 ABI 拆分，
 
 ## 已知限制
 
-- **当前只做本地一期：** 没有新建 / 编辑卡片，不支持 `.colpkg` 整库导入；AnkiWeb 同步在二期。
+- **AnkiWeb 同步仅手动：** 在设置中登录 AnkiWeb 后手动触发；没有后台自动同步。全量同步需要用户选择上传或下载，下载前自动做安全备份；不支持 `.colpkg` 整库导入与新建/编辑卡片。
 - **自动备份依赖打开应用：** 每天只在本应用回到前台时触发一次，没有后台定时任务；自动备份不含媒体，位于应用私有目录且只保留最近 5 份，卸载会丢失。需要连媒体一起保存或迁移时，请手动导出整库 `.colpkg`（`.apkg` 仅当前牌组）。
 - **撤销只限当前会话：** 撤销历史只在当前进程、当前牌组当天有效，重启后不能撤回更早操作；进入导入、备份与导出、暂停卡片页面会清空撤销历史。
 - **公式渲染是中间态：** 目前只显示牌组自带的公式图片；缺图时显示源码并标注「公式未渲染」。行内公式按块级图片排版，SVG 公式文件暂不能栅格化；本地 JLaTeXMath 渲染待真机可行性验证（T040/T041）。
@@ -269,7 +270,7 @@ adb shell am start -n ink.inkdeck/.MainActivity
 ./gradlew :app:testDebugUnitTest
 ```
 
-当前包含 **77 项 JVM 单元测试**（HTML/CSS 子集、卡片首字段预览、宽度档位、备份保留与命名、小结回退、暂停卡片映射、牌组选项映射、LaTeX 图片名解析、搜索分页、第三方许可清单等）。
+当前包含 **84 项 JVM 单元测试**（HTML/CSS 子集、卡片首字段预览、宽度档位、备份保留与命名、小结回退、暂停卡片映射、牌组选项映射、LaTeX 图片名解析、搜索分页、第三方许可清单等）。
 
 Instrumentation 测试需要模拟器或真机：
 
@@ -277,7 +278,7 @@ Instrumentation 测试需要模拟器或真机：
 ./gradlew :app:connectedDebugAndroidTest
 ```
 
-当前包含 **39 项 instrumentation 测试**（rslib 运行时通道、导入、分页浏览、复习、统计、嵌套牌组搜索，以及导出/自动备份策略、撤销、暂停卡片恢复、搁置、牌组选项、LaTeX 提取、搜索语法与自动播放设置持久化）。
+当前包含 **41 项 instrumentation 测试**（rslib 运行时通道、导入、分页浏览、复习、统计、嵌套牌组搜索，以及导出/自动备份策略、撤销、暂停卡片恢复、搁置、牌组选项、LaTeX 提取、搜索语法与自动播放设置持久化）。
 
 ### 持续集成（CI）
 
@@ -338,7 +339,7 @@ INKDECK_ALIYUN=1 ./gradlew :app:assembleDebug
 
 ## 反馈与贡献
 
-欢迎通过 GitHub Issues 反馈 Bug、提出建议，或通过 Pull Request 参与开发。0.1.1 只在一台墨水屏上做过真机验收，其他机型的显示、翻页与残影问题尤其需要反馈。
+欢迎通过 GitHub Issues 反馈 Bug、提出建议，或通过 Pull Request 参与开发。0.2.0 只在一台墨水屏上做过真机验收，其他机型的显示、翻页与残影问题尤其需要反馈。
 
 ### 提交问题
 

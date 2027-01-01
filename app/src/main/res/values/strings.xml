@@ -324,6 +324,8 @@
     <string name="about_version">Version</string>
     <string name="about_version_value">%1$s (build %2$d)</string>
     <string name="about_rslib_tag">rslib upstream: %1$s</string>
+    <string name="about_sync_title">AnkiWeb sync</string>
+    <string name="about_sync_body">Optional manual sync in Settings. The password is not stored; the host key is encrypted on this device.</string>
     <string name="about_license_title">License</string>
     <string name="about_license_body">Inkdeck is free software under GNU AGPL-3.0-or-later. You may redistribute and modify it; the source must stay available under the same license.</string>
     <string name="about_source_title">Source code</string>

@@ -125,6 +125,10 @@ private fun VersionAndLicense() {
     InkSectionTitle(stringResource(R.string.about_license_title))
     Spacer(Modifier.height(inkDp(4.dp)))
     InkText(text = stringResource(R.string.about_license_body), size = 18.sp)
+    Spacer(Modifier.height(inkDp(16.dp)))
+    InkSectionTitle(stringResource(R.string.about_sync_title))
+    Spacer(Modifier.height(inkDp(4.dp)))
+    InkText(text = stringResource(R.string.about_sync_body), size = 16.sp)
 }
 
 @Composable
