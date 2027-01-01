@@ -203,7 +203,7 @@ private fun RestorePage(
                 Column(modifier = Modifier.weight(1f)) {
                     InkText(text = file.name, size = 16.sp, maxLines = 1)
                     InkText(
-                        text = stringResource(R.string.backup_restore_size, file.sizeBytes / 1024 / 1024),
+                        text = formatBackupSize(file.sizeBytes),
                         size = 14.sp,
                     )
                 }
@@ -382,4 +382,12 @@ private fun ExportPage(
 
         else -> InkText(text = stringResource(R.string.backup_idle_hint), size = 14.sp)
     }
+}
+
+
+private fun formatBackupSize(bytes: Long): String = when {
+    bytes >= 1024L * 1024 * 1024 -> "%.1f GB".format(bytes / 1024.0 / 1024 / 1024)
+    bytes >= 1024L * 1024 -> "%.1f MB".format(bytes / 1024.0 / 1024)
+    bytes >= 1024L -> "%.0f KB".format(bytes / 1024.0)
+    else -> "$bytes B"
 }

@@ -159,8 +159,6 @@ fun StorageScreen(
                 onReload = { reloadKey++ },
                 onClean = { confirming = true },
                 onEmptyTrash = ::emptyTrash,
-                onOpenUnused = { page = 2 },
-                onOpenMissing = { page = 3 },
             )
             2 -> FileListPage(
                 title = stringResource(R.string.storage_list_unused),
@@ -187,8 +185,6 @@ private fun OverviewPage(
     onReload: () -> Unit,
     onClean: () -> Unit,
     onEmptyTrash: () -> Unit,
-    onOpenUnused: () -> Unit,
-    onOpenMissing: () -> Unit,
 ) {
     if (error != null) {
         InkText(text = stringResource(R.string.storage_error, error), size = 16.sp)
@@ -249,20 +245,6 @@ private fun OverviewPage(
                 enabled = check.haveTrash && !blocked,
             )
         }
-        Spacer(Modifier.height(inkDp(4.dp)))
-        InkOutlineButton(
-            label = stringResource(R.string.storage_open_unused, check.unused.size),
-            onClick = onOpenUnused,
-            modifier = Modifier.fillMaxWidth(),
-            textSize = 16.sp,
-        )
-        Spacer(Modifier.height(inkDp(4.dp)))
-        InkOutlineButton(
-            label = stringResource(R.string.storage_open_missing, check.missing.size),
-            onClick = onOpenMissing,
-            modifier = Modifier.fillMaxWidth(),
-            textSize = 16.sp,
-        )
     }
 }
 

@@ -45,11 +45,11 @@ fun SettingsScreen(
 
     DisposableEffect(page) {
         HardwareKeys.onVolumeDown = {
-            if (page < 2) page = 2
+            if (page < 3) page += 1
             true
         }
         HardwareKeys.onVolumeUp = {
-            if (page > 1) page = 1
+            if (page > 1) page -= 1
             true
         }
         onDispose {
@@ -66,9 +66,9 @@ fun SettingsScreen(
                 InkDivider()
                 PagerBar(
                     page = page,
-                    pageCount = 2,
-                    onPrev = { page = 1 },
-                    onNext = { page = 2 },
+                    pageCount = 3,
+                    onPrev = { page = (page - 1).coerceAtLeast(1) },
+                    onNext = { page = (page + 1).coerceAtMost(3) },
                     modifier = Modifier.padding(horizontal = inkDp(20.dp)),
                 )
                 Spacer(Modifier.height(inkDp(4.dp)))
@@ -76,19 +76,20 @@ fun SettingsScreen(
         },
     ) {
         Spacer(Modifier.height(inkDp(16.dp)))
-        if (page == 1) {
-            DisplaySettings(
+        when (page) {
+            1 -> DisplaySettings(
                 settings = settings,
                 onLanguageChange = onLanguageChange,
             )
-        } else {
-            MoreSettings(
+            2 -> ControlsSettings(
                 settings = settings,
                 onFullRefresh = onFullRefresh,
+                onOpenKeyTest = onOpenKeyTest,
+            )
+            else -> MoreSettings(
                 onOpenBackup = onOpenBackup,
                 onOpenAbout = onOpenAbout,
                 onOpenStorage = onOpenStorage,
-                onOpenKeyTest = onOpenKeyTest,
                 onOpenSync = onOpenSync,
             )
         }
@@ -169,14 +170,10 @@ internal fun keyProfileLabel(profile: String): Int = when (profile) {
 }
 
 @Composable
-private fun MoreSettings(
+private fun ControlsSettings(
     settings: SettingsStore,
     onFullRefresh: () -> Unit,
-    onOpenBackup: () -> Unit,
-    onOpenAbout: () -> Unit,
-    onOpenStorage: () -> Unit,
     onOpenKeyTest: () -> Unit,
-    onOpenSync: () -> Unit,
 ) {
     InkSectionTitle(stringResource(R.string.settings_refresh))
     Spacer(Modifier.height(inkDp(8.dp)))
@@ -198,14 +195,6 @@ private fun MoreSettings(
 
     Spacer(Modifier.height(inkDp(12.dp)))
     InkOutlineButton(
-        label = stringResource(R.string.settings_sync),
-        onClick = onOpenSync,
-        modifier = Modifier.fillMaxWidth(),
-        textSize = 16.sp,
-    )
-
-    Spacer(Modifier.height(inkDp(12.dp)))
-    InkOutlineButton(
         label = stringResource(
             R.string.settings_key_profile,
             stringResource(keyProfileLabel(settings.keyProfile)),
@@ -221,17 +210,30 @@ private fun MoreSettings(
         modifier = Modifier.fillMaxWidth(),
         textSize = 16.sp,
     )
+}
 
+@Composable
+private fun MoreSettings(
+    onOpenBackup: () -> Unit,
+    onOpenAbout: () -> Unit,
+    onOpenStorage: () -> Unit,
+    onOpenSync: () -> Unit,
+) {
+    InkSectionTitle(stringResource(R.string.settings_more))
+    Spacer(Modifier.height(inkDp(8.dp)))
+    InkOutlineButton(
+        label = stringResource(R.string.settings_sync),
+        onClick = onOpenSync,
+        modifier = Modifier.fillMaxWidth(),
+        textSize = 16.sp,
+    )
     Spacer(Modifier.height(inkDp(12.dp)))
     InkOutlineButton(
         label = stringResource(R.string.settings_storage),
         onClick = onOpenStorage,
         modifier = Modifier.fillMaxWidth(),
     )
-
-    Spacer(Modifier.height(inkDp(20.dp)))
-    InkSectionTitle(stringResource(R.string.settings_more))
-    Spacer(Modifier.height(inkDp(8.dp)))
+    Spacer(Modifier.height(inkDp(16.dp)))
     Row(horizontalArrangement = Arrangement.spacedBy(inkDp(8.dp))) {
         InkOutlineButton(
             label = stringResource(R.string.settings_backup),
@@ -246,7 +248,6 @@ private fun MoreSettings(
             textSize = 16.sp,
         )
     }
-
     Spacer(Modifier.height(inkDp(20.dp)))
     InkText(
         text = stringResource(R.string.settings_persist_note),

@@ -203,40 +203,45 @@ fun SearchScreen(
                 }
             },
         )
-        Spacer(Modifier.height(inkDp(4.dp)))
-        InkText(text = stringResource(R.string.search_hint), size = 14.sp)
-        Spacer(Modifier.height(inkDp(8.dp)))
-        Row(modifier = Modifier.fillMaxWidth()) {
+        if (screenHeight >= 600) {
+            Spacer(Modifier.height(inkDp(4.dp)))
+            InkText(text = stringResource(R.string.search_hint), size = 14.sp)
+            Spacer(Modifier.height(inkDp(8.dp)))
+            Row(modifier = Modifier.fillMaxWidth()) {
+                InkOutlineButton(
+                    label = stringResource(R.string.search_preset_suspended),
+                    onClick = {
+                        viewModel.searchInput = SearchSupport.PRESET_SUSPENDED
+                        submit()
+                    },
+                    modifier = Modifier.weight(1f),
+                    textSize = 16.sp,
+                )
+                Spacer(Modifier.width(8.dp))
+                InkOutlineButton(
+                    label = stringResource(R.string.search_preset_leech),
+                    onClick = {
+                        viewModel.searchInput = SearchSupport.PRESET_LEECH
+                        submit()
+                    },
+                    modifier = Modifier.weight(1f),
+                    textSize = 16.sp,
+                )
+            }
+            Spacer(Modifier.height(inkDp(8.dp)))
             InkOutlineButton(
-                label = stringResource(R.string.search_preset_suspended),
+                label = stringResource(R.string.search_preset_flagged),
                 onClick = {
-                    viewModel.searchInput = SearchSupport.PRESET_SUSPENDED
+                    viewModel.searchInput = SearchSupport.PRESET_FLAGGED
                     submit()
                 },
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.fillMaxWidth(),
                 textSize = 16.sp,
             )
-            Spacer(Modifier.width(8.dp))
-            InkOutlineButton(
-                label = stringResource(R.string.search_preset_leech),
-                onClick = {
-                    viewModel.searchInput = SearchSupport.PRESET_LEECH
-                    submit()
-                },
-                modifier = Modifier.weight(1f),
-                textSize = 16.sp,
-            )
+            Spacer(Modifier.height(inkDp(8.dp)))
+        } else {
+            Spacer(Modifier.height(inkDp(4.dp)))
         }
-        Spacer(Modifier.height(inkDp(8.dp)))
-        InkOutlineButton(
-            label = stringResource(R.string.search_preset_flagged),
-            onClick = {
-                viewModel.searchInput = SearchSupport.PRESET_FLAGGED
-                submit()
-            },
-            modifier = Modifier.fillMaxWidth(),
-            textSize = 16.sp,
-        )
         Spacer(Modifier.height(inkDp(8.dp)))
         InkPrimaryButton(
             label = stringResource(R.string.search_entry),
