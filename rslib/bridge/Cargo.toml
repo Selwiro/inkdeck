@@ -16,7 +16,7 @@ jni = "0.21"
 # 独立构建时靠 feature 统一补上，详见 docs/rslib/build-troubleshooting.md
 tokio = { version = "1", features = ["io-util", "fs"] }
 # anki 源码由 rslib/build-android.sh 取到 rslib/anki/（不进版本库）
-anki = { path = "../anki/rslib", default-features = false }
+anki = { path = "../anki/rslib", default-features = false, features = ["rustls"] }
 anki_proto = { path = "../anki/rslib/proto" }
 # 用上游自己的索引计算，保证与生成的 run_service_method 分发表一致
 anki_proto_gen = { path = "../anki/rslib/proto_gen" }

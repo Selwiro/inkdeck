@@ -141,7 +141,7 @@ See the Developer guide below for building and installing from source.
 | Item | Handling |
 |---|---|
 | Data storage | Deck library and `collection.media/` under the app-private `files/anki/` directory |
-| Network | 0.1.1 declares no `INTERNET` permission and the app itself does not go online; network access will only be added when AnkiWeb sync lands in phase 2 |
+| Network | The development branch declares `INTERNET` for optional AnkiWeb sync infrastructure. Sync is still under development; the app does not proactively use the network unless a sync flow is added and triggered |
 | Accounts | 0.1.1 has no account, subscription, ads or analytics; phase 2 will sign in with an AnkiWeb account |
 | `.apkg` import | Copied, verified and parsed on the device; the temporary package is removed after import |
 | Card media | Images and audio are imported with the package and read from local files when rendered |
