@@ -34,7 +34,7 @@ import java.util.UUID
 /** 顶层页面。放在 ViewModel 里，转屏/改字号等配置变更不会把用户踢回首页。 */
 enum class Screen {
     DECKS, CARDS, CARD, REVIEW, IMPORT, STATS, SETTINGS,
-    BACKUP, SUSPENDED, ABOUT, DECK_OPTIONS, SEARCH, STORAGE, KEY_TEST,
+    BACKUP, SUSPENDED, ABOUT, DECK_OPTIONS, SEARCH, STORAGE, KEY_TEST, SYNC,
 }
 
 /** 导入页状态。 */
@@ -194,6 +194,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             Screen.SEARCH -> Screen.DECKS
             Screen.STORAGE -> Screen.SETTINGS
             Screen.KEY_TEST -> Screen.SETTINGS
+            Screen.SYNC -> Screen.SETTINGS
             // 导入/复制进行中不允许用返回键离开。
             Screen.IMPORT -> if (importBusy) screen else Screen.DECKS
             Screen.STATS -> Screen.DECKS
@@ -219,6 +220,25 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun openKeyTest() {
         screen = Screen.KEY_TEST
+    }
+
+    fun openSync() {
+        screen = Screen.SYNC
+    }
+
+    /** 全量下载/恢复集合后清空页面状态，回牌组首页。 */
+    fun resetAfterCollectionChange() {
+        deck = null
+        cardId = null
+        optionsDeck = null
+        cardPage = 1
+        deckPage = 1
+        searchInput = ""
+        searchRequestQuery = null
+        searchData = null
+        searchError = null
+        searchSelected = null
+        screen = Screen.DECKS
     }
 
     fun openBackup() {

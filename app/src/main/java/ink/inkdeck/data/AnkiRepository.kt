@@ -23,6 +23,7 @@ import ink.inkdeck.rslib.str
 import ink.inkdeck.rslib.strs
 import ink.inkdeck.rslib.sub
 import ink.inkdeck.rslib.subs
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CancellationException
@@ -843,6 +844,138 @@ class AnkiRepository(
 
     /** collection.media 里的文件数（不含 media.db2），用于导入结果提示与验收。 */
     suspend fun mediaFileCount(): Int = withContext(dispatcher) { countMediaFiles() }
+
+    // ---- 二期：AnkiWeb 同步（T069） ----
+
+    private fun syncAuthMessage(auth: SyncAuthConfig): DynamicMessage =
+        Proto.builder("anki.sync.SyncAuth")
+            .putStr("hkey", auth.hkey)
+            .also { builder ->
+                if (!auth.endpoint.isNullOrBlank()) builder.putStr("endpoint", auth.endpoint)
+            }
+            .build()
+
+    suspend fun syncLogin(
+        username: String,
+        password: String,
+        endpoint: String? = null,
+    ): SyncAuthConfig = withBackend {
+        val builder = Proto.builder("anki.sync.SyncLoginRequest")
+            .putStr("username", username)
+            .putStr("password", password)
+        if (!endpoint.isNullOrBlank()) builder.putStr("endpoint", endpoint)
+        val response = callDecoding(
+            "SyncService",
+            "SyncLogin",
+            builder.build(),
+            "anki.sync.SyncAuth",
+        )
+        SyncAuthConfig(
+            hkey = response.str("hkey"),
+            endpoint = response.str("endpoint").ifBlank { endpoint },
+            username = username,
+        )
+    }
+
+    suspend fun syncCollection(
+        auth: SyncAuthConfig,
+        syncMedia: Boolean = true,
+    ): SyncCollectionResult = withBackend {
+        val request = Proto.builder("anki.sync.SyncCollectionRequest")
+            .putMsg("auth", syncAuthMessage(auth))
+            .putBool("sync_media", syncMedia)
+            .build()
+        val response = callDecoding(
+            "SyncService",
+            "SyncCollection",
+            request,
+            "anki.sync.SyncCollectionResponse",
+        )
+        val required = when (response.enumName("required")) {
+            "NORMAL_SYNC" -> SyncRequired.NORMAL_SYNC
+            "FULL_SYNC" -> SyncRequired.FULL_SYNC
+            "FULL_DOWNLOAD" -> SyncRequired.FULL_DOWNLOAD
+            "FULL_UPLOAD" -> SyncRequired.FULL_UPLOAD
+            else -> SyncRequired.NO_CHANGES
+        }
+        SyncCollectionResult(
+            required = required,
+            serverMediaUsn = response.num("server_media_usn").toInt(),
+            serverMessage = response.str("server_message"),
+            newEndpoint = response.str("new_endpoint").ifBlank { null },
+            hostNumber = response.num("host_number").toInt(),
+        )
+    }
+
+    suspend fun fullUploadOrDownload(
+        auth: SyncAuthConfig,
+        upload: Boolean,
+        serverUsn: Int? = null,
+    ) = withBackend {
+        val builder = Proto.builder("anki.sync.FullUploadOrDownloadRequest")
+            .putMsg("auth", syncAuthMessage(auth))
+            .putBool("upload", upload)
+        if (serverUsn != null) builder.putNum("server_usn", serverUsn.toLong())
+        call("SyncService", "FullUploadOrDownload", builder.build())
+        Unit
+    }
+
+    suspend fun syncMedia(auth: SyncAuthConfig) = withBackend {
+        call(
+            "SyncService",
+            "SyncMedia",
+            Proto.builder("anki.sync.SyncAuth")
+                .putStr("hkey", auth.hkey)
+                .also { if (!auth.endpoint.isNullOrBlank()) it.putStr("endpoint", auth.endpoint) }
+                .build(),
+        )
+        Unit
+    }
+
+    suspend fun mediaSyncStatus(): MediaSyncSnapshot = withContext(Dispatchers.IO) {
+        val response = Proto.decode(
+            "anki.sync.MediaSyncStatusResponse",
+            backend.callConcurrent("SyncService", "MediaSyncStatus"),
+        )
+        val progress = response.sub("progress")
+        MediaSyncSnapshot(
+            active = response.bool("active"),
+            checked = progress?.str("checked") ?: "",
+            added = progress?.str("added") ?: "",
+            removed = progress?.str("removed") ?: "",
+        )
+    }
+
+    suspend fun abortSync() {
+        withContext(Dispatchers.IO) {
+            runCatching { backend.callConcurrent("SyncService", "AbortSync") }
+        }
+    }
+
+    suspend fun abortMediaSync() {
+        withContext(Dispatchers.IO) {
+            runCatching { backend.callConcurrent("SyncService", "AbortMediaSync") }
+        }
+    }
+
+    /** 普通/全量同步的阶段文本；只读 Progress，不拿集合锁。 */
+    suspend fun latestSyncProgress(): SyncProgressSnapshot? = withContext(Dispatchers.IO) {
+        runCatching {
+            val progress = Proto.decode(
+                "anki.collection.Progress",
+                backend.callConcurrent("CollectionService", "LatestProgress"),
+            )
+            val normal = progress.sub("normal_sync")
+            val full = progress.sub("full_sync")
+            SyncProgressSnapshot(
+                normalStage = normal?.str("stage")?.ifBlank { null },
+                normalAdded = normal?.str("added")?.ifBlank { null },
+                normalRemoved = normal?.str("removed")?.ifBlank { null },
+                fullTransferred = full?.num("transferred")?.toInt(),
+                fullTotal = full?.num("total")?.toInt(),
+            )
+        }.getOrNull()
+    }
 
     // ---- T057 媒体与空间管理 ----
 

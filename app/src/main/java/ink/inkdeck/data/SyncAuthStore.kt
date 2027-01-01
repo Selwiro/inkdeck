@@ -12,9 +12,16 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /** AnkiWeb 登录后拿到的 host key 与端点；不包含密码。 */
+interface SyncAuthStorage {
+    fun load(): SyncAuthConfig?
+    fun save(auth: SyncAuthConfig)
+    fun clear()
+}
+
 data class SyncAuthConfig(
     val hkey: String,
     val endpoint: String? = null,
+    val username: String? = null,
 )
 
 /**
@@ -25,21 +32,25 @@ data class SyncAuthConfig(
 class SyncAuthStore(
     context: Context,
     preferencesName: String = "inkdeck_sync_auth",
-) {
+) : SyncAuthStorage {
     private val prefs = context.applicationContext
         .getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
 
-    fun load(): SyncAuthConfig? {
+    override fun load(): SyncAuthConfig? {
         val payload = prefs.getString(KEY_PAYLOAD, null) ?: return null
         return try {
             val plain = decrypt(payload)
-            val parts = plain.split("\n", limit = 2)
+            val parts = plain.split("\n", limit = 3)
             val hkey = parts.getOrNull(0).orEmpty()
             if (hkey.isBlank()) {
                 clear()
                 null
             } else {
-                SyncAuthConfig(hkey, parts.getOrNull(1)?.takeIf { it.isNotBlank() })
+                SyncAuthConfig(
+                    hkey = hkey,
+                    endpoint = parts.getOrNull(1)?.takeIf { it.isNotBlank() },
+                    username = parts.getOrNull(2)?.takeIf { it.isNotBlank() },
+                )
             }
         } catch (_: Exception) {
             // Keystore 密钥失效/数据损坏：要求重新登录。
@@ -48,13 +59,16 @@ class SyncAuthStore(
         }
     }
 
-    fun save(auth: SyncAuthConfig) {
+    override fun save(auth: SyncAuthConfig) {
         prefs.edit {
-            putString(KEY_PAYLOAD, encrypt(auth.hkey + "\n" + (auth.endpoint.orEmpty())))
+            putString(
+                KEY_PAYLOAD,
+                encrypt(auth.hkey + "\n" + auth.endpoint.orEmpty() + "\n" + auth.username.orEmpty()),
+            )
         }
     }
 
-    fun clear() {
+    override fun clear() {
         prefs.edit { remove(KEY_PAYLOAD) }
     }
 

@@ -23,7 +23,7 @@ class SyncLoginIntegrationTest {
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
 
     @Test
-    fun logsInWithLocalTestAccountFile() = runBlocking {
+    fun logsInAndSyncsWithLocalTestAccountFile() = runBlocking {
         val file = File(context.cacheDir, "ankiweb-test.env")
         assumeTrue("本地 AnkiWeb 测试账号文件不存在", file.isFile)
         val env = file.readLines()
@@ -54,6 +54,29 @@ class SyncLoginIntegrationTest {
                     "anki.sync.SyncAuth",
                 )
                 assertTrue("AnkiWeb 登录应返回 hkey", auth.str("hkey").isNotBlank())
+                val syncAuth = SyncAuthConfig(
+                    hkey = auth.str("hkey"),
+                    endpoint = endpoint.ifBlank { null } ?: auth.str("endpoint").ifBlank { null },
+                    username = email,
+                )
+                val repo = AnkiRepository(context, File(context.cacheDir, "sync-flow-${System.nanoTime()}"))
+                try {
+                    val result = repo.syncCollection(syncAuth, syncMedia = true)
+                    when (result.required) {
+                        SyncRequired.FULL_UPLOAD, SyncRequired.FULL_SYNC ->
+                            repo.fullUploadOrDownload(syncAuth, upload = true, result.serverMediaUsn)
+                        SyncRequired.FULL_DOWNLOAD ->
+                            repo.fullUploadOrDownload(syncAuth, upload = false, result.serverMediaUsn)
+                        else -> Unit
+                    }
+                    // 媒体同步在后台执行；最多等 10 秒，错误会在状态调用时抛出。
+                    for (attempt in 0 until 20) {
+                        if (!repo.mediaSyncStatus().active) break
+                        kotlinx.coroutines.delay(500)
+                    }
+                } finally {
+                    repo.close()
+                }
             } finally {
                 backend.close()
             }

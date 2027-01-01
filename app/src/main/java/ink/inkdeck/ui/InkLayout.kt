@@ -196,13 +196,14 @@ fun InkPrimaryButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     textSize: TextUnit = 18.sp,
+    enabled: Boolean = true,
 ) {
     val colors = LocalInkColors.current
     Box(
         modifier = modifier
             .defaultMinSize(minHeight = inkDp(52.dp))
-            .background(colors.ink)
-            .clickableWithoutRipple(onClick)
+            .background(if (enabled) colors.ink else DISABLED_INK)
+            .then(if (enabled) Modifier.clickableWithoutRipple(onClick) else Modifier)
             .padding(horizontal = inkDp(16.dp), vertical = inkDp(12.dp)),
         contentAlignment = Alignment.Center,
     ) {

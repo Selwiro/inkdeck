@@ -44,6 +44,7 @@ import ink.inkdeck.ui.SearchScreen
 import ink.inkdeck.ui.SettingsScreen
 import ink.inkdeck.ui.StatsScreen
 import ink.inkdeck.ui.StorageScreen
+import ink.inkdeck.ui.SyncScreen
 import ink.inkdeck.ui.SuspendedScreen
 import ink.inkdeck.ui.defaultBodySizeSp
 import java.io.File
@@ -191,6 +192,7 @@ class MainActivity : ComponentActivity() {
                                 onOpenAbout = viewModel::openAbout,
                                 onOpenStorage = viewModel::openStorage,
                                 onOpenKeyTest = viewModel::openKeyTest,
+                                onOpenSync = viewModel::openSync,
                                 onBack = null,
                             )
 
@@ -205,6 +207,12 @@ class MainActivity : ComponentActivity() {
                             )
 
                             Screen.ABOUT -> AboutScreen(onBack = viewModel::back)
+
+                            Screen.SYNC -> SyncScreen(
+                                viewModel = viewModel,
+                                engine = app.syncEngine,
+                                onBack = viewModel::back,
+                            )
 
                             Screen.KEY_TEST -> KeyTestScreen(
                                 settings = settings,
