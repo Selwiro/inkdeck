@@ -14,7 +14,7 @@ Inkdeck is an unofficial Anki-compatible client for e-ink Android devices; not a
 
 纸屏牌组（Inkdeck）是一款为 Android 墨水屏设备重做的 Anki 兼容背诵客户端。导入 `.apkg` 牌组后，可以分页浏览牌组与卡片、按 Anki 调度四档评分、查看今日统计；卡片里的图片与音频也能直接显示和播放。
 
-当前 0.2.0（开发中，未发布）本地功能不联网、无账号、无广告与埋点，牌组与学习记录只保存在本机；支持可选的 AnkiWeb 手动同步（在设置中登录后由用户触发，密码不保存，host key 加密保存）。界面按墨水屏的刷新与对比度特性重做：无动画、无涟漪、固定白底黑字、整页重绘；调度与数据模型复用 Anki 官方 Rust 后端 rslib，间隔与到期结果与官方客户端一致。
+当前 0.2.0（测试版 pre-release，[下载](https://github.com/Selwiro/inkdeck/releases/tag/v0.2.0)）默认不联网、无广告与埋点，牌组与学习记录只保存在本机；支持可选的 AnkiWeb 手动同步（在设置中主动登录并点击同步，密码不保存，host key 加密保存；无后台自动同步）。界面按墨水屏的刷新与对比度特性重做：无动画、无涟漪、固定白底黑字、整页重绘；调度与数据模型复用 Anki 官方 Rust 后端 rslib，间隔与到期结果与官方客户端一致。
 
 ## 应用特点
 
@@ -118,13 +118,13 @@ Inkdeck is an unofficial Anki-compatible client for e-ink Android devices; not a
 
 ## 获取与安装
 
-当前开发版本为 **0.2.0（versionCode 3，未发布）**；0.1.0 已完成墨案 InkPad X 一期真机验收，并以**测试版（pre-release）**发布。已发布的 0.1.0 下载：
+当前版本为 **0.2.0（versionCode 3，测试版 pre-release）**，已完成模拟器回归与签名发布包验证；墨案 InkPad X 上的 0.2.0 真机复测、T040–T042（LaTeX 真机 spike 与音频）仍待补。0.1.0 已完成墨案 InkPad X 一期真机验收并保留发布。0.2.0 下载：
 
-- [arm64-v8a APK](https://github.com/Selwiro/inkdeck/releases/download/v0.1.0/inkdeck-0.1.0-arm64-v8a.apk)
-- [armeabi-v7a APK](https://github.com/Selwiro/inkdeck/releases/download/v0.1.0/inkdeck-0.1.0-armeabi-v7a.apk)
-- [SHA256SUMS.txt](https://github.com/Selwiro/inkdeck/releases/download/v0.1.0/SHA256SUMS.txt)
+- [arm64-v8a APK](https://github.com/Selwiro/inkdeck/releases/download/v0.2.0/inkdeck-0.2.0-arm64-v8a.apk)（约 24 MB）
+- [armeabi-v7a APK](https://github.com/Selwiro/inkdeck/releases/download/v0.2.0/inkdeck-0.2.0-armeabi-v7a.apk)（约 20 MB）
+- [SHA256SUMS.txt](https://github.com/Selwiro/inkdeck/releases/download/v0.2.0/SHA256SUMS.txt)
 
-也可以从 [Releases 页面](https://github.com/Selwiro/inkdeck/releases/tag/v0.1.0) 查看说明与校验值。
+也可以从 [v0.2.0 发布页](https://github.com/Selwiro/inkdeck/releases/tag/v0.2.0) 查看说明与校验值；旧版见 [v0.1.0](https://github.com/Selwiro/inkdeck/releases/tag/v0.1.0)。
 
 | 项目 | 要求 |
 |---|---|
@@ -339,7 +339,7 @@ INKDECK_ALIYUN=1 ./gradlew :app:assembleDebug
 
 ## 反馈与贡献
 
-欢迎通过 GitHub Issues 反馈 Bug、提出建议，或通过 Pull Request 参与开发。0.2.0 只在一台墨水屏上做过真机验收，其他机型的显示、翻页与残影问题尤其需要反馈。
+欢迎通过 GitHub Issues 反馈 Bug、提出建议，或通过 Pull Request 参与开发。0.1.0 只在一台墨水屏上做过真机验收，0.2.0 的真机复测仍待补；其他机型的显示、翻页、残影与同步问题尤其需要反馈。
 
 ### 提交问题
 

@@ -14,7 +14,7 @@ Inkdeck is an unofficial Anki-compatible client for e-ink Android devices; not a
 
 Inkdeck is an Anki-compatible study client rebuilt for e-ink Android devices. Import an `.apkg` deck, page through decks and cards, rate cards under Anki's own scheduling, and check today's statistics; images and audio inside the package display and play inline.
 
-The current 0.2.0 development build keeps local features offline, without ads or analytics; optional AnkiWeb manual sync is available from Settings (user-triggered, the password is not stored, and the host key is encrypted on this device). The interface is rebuilt around e-ink refresh and contrast: no animation, no ripple, fixed black-on-white, full-page redraw. Import, due queue, scheduling and statistics are delegated to rslib, the official Anki Rust backend, so intervals and due dates match the official client.
+The current 0.2.0 build ([test pre-release](https://github.com/Selwiro/inkdeck/releases/tag/v0.2.0)) is offline by default, without ads or analytics; optional AnkiWeb manual sync is available from Settings (you sign in and start it yourself, the password is not stored, and the host key is encrypted on this device; there is no background auto-sync). The interface is rebuilt around e-ink refresh and contrast: no animation, no ripple, fixed black-on-white, full-page redraw. Import, due queue, scheduling and statistics are delegated to rslib, the official Anki Rust backend, so intervals and due dates match the official client.
 
 ## Highlights
 
@@ -118,13 +118,13 @@ Card bodies use a hand-written HTML/CSS subset renderer; there is no WebView:
 
 ## Download and installation
 
-The current development version is **0.2.0 (versionCode 3, unreleased)**. Version 0.1.0 passed the first on-device acceptance round on the Moaan InkPad X and is published as a **pre-release**. Published 0.1.0 downloads:
+The current version is **0.2.0 (versionCode 3, pre-release)**. It passed emulator regression and signed release-build verification; on-device re-verification on the Moaan InkPad X and T040–T042 (LaTeX spike/audio on device) are still pending. Version 0.1.0 passed the first on-device acceptance round on the Moaan InkPad X and remains published. 0.2.0 downloads:
 
-- [arm64-v8a APK](https://github.com/Selwiro/inkdeck/releases/download/v0.1.0/inkdeck-0.1.0-arm64-v8a.apk)
-- [armeabi-v7a APK](https://github.com/Selwiro/inkdeck/releases/download/v0.1.0/inkdeck-0.1.0-armeabi-v7a.apk)
-- [SHA256SUMS.txt](https://github.com/Selwiro/inkdeck/releases/download/v0.1.0/SHA256SUMS.txt)
+- [arm64-v8a APK](https://github.com/Selwiro/inkdeck/releases/download/v0.2.0/inkdeck-0.2.0-arm64-v8a.apk) (about 24 MB)
+- [armeabi-v7a APK](https://github.com/Selwiro/inkdeck/releases/download/v0.2.0/inkdeck-0.2.0-armeabi-v7a.apk) (about 20 MB)
+- [SHA256SUMS.txt](https://github.com/Selwiro/inkdeck/releases/download/v0.2.0/SHA256SUMS.txt)
 
-See the [release page](https://github.com/Selwiro/inkdeck/releases/tag/v0.1.0) for notes and checksums.
+See the [v0.2.0 release page](https://github.com/Selwiro/inkdeck/releases/tag/v0.2.0) for notes and checksums; the previous release is [v0.1.0](https://github.com/Selwiro/inkdeck/releases/tag/v0.1.0).
 
 | Item | Requirement |
 |---|---|
@@ -339,7 +339,7 @@ The mirror is configured in the root `settings.gradle.kts`; missing artifacts fa
 
 ## Feedback and contributing
 
-Bug reports, suggestions and pull requests are all welcome. Version 0.2.0 has only been verified on one e-ink device, so reports from other models — especially about display, paging and ghosting — are particularly useful.
+Bug reports, suggestions and pull requests are all welcome. Version 0.1.0 was accepted on one e-ink device; 0.2.0 on-device re-verification is still pending and its verification so far is on an Android 14 emulator. Reports from other models — especially about display, paging and ghosting — are particularly useful.
 
 ### Reporting issues
 

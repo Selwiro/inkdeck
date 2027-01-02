@@ -6,10 +6,10 @@
 
 | 产物 | 命令 | 体积 | 说明 |
 |---|---|---|---|
-| debug（arm64-v8a） | `./gradlew :app:assembleDebug` | **31 MB** | 未混淆；debug 只装 arm64，避免调试包涨到 48 MB |
-| release（universal） | `./gradlew :app:assembleRelease` | **39 MB** | R8 + 资源压缩，含 arm64 + armv7 |
-| release（arm64-v8a） | `-Pinkdeck.abiSplits=true :app:assembleRelease` | **22 MB** | 单 ABI，主力机型 |
-| release（armeabi-v7a） | 同上 | **18 MB** | 老机型 / 后续 Kindle 成果 |
+| debug（arm64-v8a） | `./gradlew :app:assembleDebug` | **57 MB** | 未混淆；debug 只装 arm64；0.2.0 实测 57,110,524 B |
+| release（universal） | `./gradlew :app:assembleRelease` | **44 MB** | R8 + 资源压缩，含 arm64 + armv7；0.2.0 实测 44,006,831 B |
+| release（arm64-v8a） | `-Pinkdeck.abiSplits=true :app:assembleRelease` | **24 MB** | 单 ABI，主力机型；0.2.0 实测 24,806,846 B |
+| release（armeabi-v7a） | 同上 | **20 MB** | 老机型 / 后续 Kindle 成果；0.2.0 实测 20,768,114 B |
 
 `.so` 本体：arm64-v8a 21.8 MB、armeabi-v7a 18.3 MB（全量 API 暴露的代价，见
 [../rslib/integration.md](../rslib/integration.md) 的取舍记录）。
@@ -41,10 +41,24 @@ armeabi-v7a 是 32 位，仍为 `0x1000`（4 KB），符合预期——16 KB 页
 APK 侧再校验一次（要求 .so 不压缩且 16 KB 对齐）：
 
 ```sh
-$ANDROID_HOME/build-tools/36.0.0/zipalign -c -P 16 -v 4 app/build/outputs/apk/release/app-release.apk
+$ANDROID_HOME/build-tools/36.0.0/zipalign -c -P 16 -v 4 app/build/outputs/apk/release/app-universal-release.apk
 ```
 
 `verification successful`（universal 与 arm64 split 包都通过）。
+
+## 0.2.0 发布记录（2027-01-02）
+
+- 提交：`ce69f2b`（tag `v0.2.0`），`versionCode 3` / `versionName 0.2.0`；主分支经当次授权推送，gh-pages 同步更新到 0.2.0。
+- 构建：`./gradlew assembleRelease -Pinkdeck.abiSplits=true`（正式签名密钥）成功；`apksigner verify` v2 + v3 通过，
+  证书 `CN=Inkdeck`、SHA-256 `33:26:C2:21:67:3D:A5:1A:08:3E:51:DB:4A:07:B0:EC:F4:7B:4D:3E:F3:F6:72:B6:D3:72:24:EB:F2:81:8E:9B`；
+  两个 split APK `zipalign -c -P 16 -v 4` 通过；arm64 `.so` LOAD 对齐 `0x4000`；
+  包内含 `assets/anki_descriptors.bin`（214,416 B）与对应 ABI 的 `librslib_bridge.so`。
+- 模拟器（AVD milenote，Android 14 / API 34，arm64）release 冒烟：启动、导入样例 6 笔记/6 卡/6 媒体、
+  复习并评「良好」到下一张、统计页、关于页显示 `0.2.0（构建 3）`，无 FATAL / `UnsatisfiedLinkError`。
+- GitHub Actions 首跑（run `53291818542`，提交 `ce69f2b`）成功：原生库构建、JVM 91 项、debug 与 CI 签名 release + 校验均通过。
+- 发布页：<https://github.com/Selwiro/inkdeck/releases/tag/v0.2.0>（pre-release），资产
+  `inkdeck-0.2.0-arm64-v8a.apk`、`inkdeck-0.2.0-armeabi-v7a.apk`、`SHA256SUMS.txt`；SHA-256 见 `dist/SHA256SUMS.txt`。
+- 仍未验证：墨案 InkPad X（Android 8.1 / armeabi-v7a）上的 0.2.0 真机复测；T040–T042（LaTeX 真机 spike、音频真机）。
 
 ## R8 / ProGuard
 
