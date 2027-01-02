@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>纸屏牌组 Inkdeck · 墨水屏背诵客户端</title>
-  <meta name="description" content="纸屏牌组（Inkdeck）是一款为 Android 墨水屏设备重做的本地优先背诵客户端：导入 .apkg，按 Anki 调度复习；0.1.0 无账号、无网络权限、无广告，二期接入 AnkiWeb 官方同步。">
+  <meta name="description" content="纸屏牌组（Inkdeck）是一款为 Android 墨水屏设备重做的本地优先背诵客户端：导入 .apkg，按 Anki 调度复习，备份/恢复、搜索、媒体清理；可选 AnkiWeb 手动同步（默认不联网），无广告与埋点。">
   <meta name="keywords" content="纸屏牌组,Inkdeck,墨水屏,电纸书,背单词,记忆卡,Anki,apkg,Android,本地优先,AnkiWeb同步,开源">
   <meta name="author" content="Inkdeck">
   <meta name="robots" content="index,follow">
@@ -14,7 +14,7 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="纸屏牌组 Inkdeck">
   <meta property="og:title" content="纸屏牌组 Inkdeck · 墨水屏背诵客户端">
-  <meta property="og:description" content="本地优先：导入 .apkg，按官方调度复习；0.1.0 无账号、无网络权限、无广告。为墨水屏的刷新与对比度重做。">
+  <meta property="og:description" content="本地优先：导入 .apkg，按官方调度复习，备份/恢复与搜索；可选 AnkiWeb 手动同步（默认不联网），无广告与埋点。为墨水屏的刷新与对比度重做。">
   <meta property="og:url" content="https://selwiro.github.io/inkdeck/">
   <meta property="og:image" content="https://selwiro.github.io/inkdeck/assets/img/og.png">
   <meta property="og:image:width" content="1200">
@@ -22,7 +22,7 @@
   <meta property="og:locale" content="zh_CN">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="纸屏牌组 Inkdeck · 墨水屏背诵客户端">
-  <meta name="twitter:description" content="本地优先：导入 .apkg，按官方调度复习；0.1.0 无账号、无网络权限、无广告。">
+  <meta name="twitter:description" content="本地优先：导入 .apkg，按官方调度复习，备份/恢复与搜索；可选 AnkiWeb 手动同步（默认不联网），无广告与埋点。">
   <meta name="twitter:image" content="https://selwiro.github.io/inkdeck/assets/img/og.png">
 
   <link rel="icon" href="assets/img/icon-32.png" sizes="32x32" type="image/png">
@@ -40,7 +40,7 @@
     "inLanguage": "zh-CN",
     "url": "https://selwiro.github.io/inkdeck/",
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "CNY" },
-    "description": "面向 Android 墨水屏设备的本地优先背诵客户端，导入 .apkg，按 Anki 调度复习；二期接入 AnkiWeb 官方同步。",
+    "description": "面向 Android 墨水屏设备的本地优先背诵客户端，导入 .apkg，按 Anki 调度复习；可选 AnkiWeb 手动同步（默认不联网）。",
     "screenshot": "https://selwiro.github.io/inkdeck/assets/screens/decks.webp",
     "license": "https://www.gnu.org/licenses/agpl-3.0.html"
   }
@@ -70,7 +70,7 @@
     <section class="wrap hero">
       <p class="kicker">Android · 墨水屏</p>
       <h1>纸屏牌组</h1>
-      <p class="lead">为墨水屏重做的本地优先背诵客户端。把 <code>.apkg</code> 放进设备，分页浏览、按官方调度复习、查看统计；0.1.0 无账号、无网络权限、无广告与埋点，学习记录只留在本机，二期接入 AnkiWeb 官方同步。</p>
+      <p class="lead">为墨水屏重做的本地优先背诵客户端。把 <code>.apkg</code> 放进设备，分页浏览、按官方调度复习、查看统计；支持备份与恢复、搜索、媒体清理，可选 AnkiWeb 手动同步（默认不联网），无广告与埋点，学习记录留在本机。</p>
       <p class="actions">
         <a class="button" href="https://github.com/Selwiro/inkdeck/releases">下载 APK</a>
         <a class="button secondary" href="https://github.com/Selwiro/inkdeck">查看源码</a>
@@ -84,7 +84,7 @@
 
     <section class="wrap" id="shots">
       <h2>界面截图</h2>
-      <p class="note">0.1.0 构建在墨案 InkPad X 上的实机画面，牌组为演示数据；界面会随版本迭代调整。</p>
+      <p class="note">演示画面来自墨案 InkPad X 上的早期版本实机（牌组为演示数据）；0.2.0 新增的备份/恢复、搜索、媒体与空间等界面随后补充，实际界面以最新版为准。</p>
       <div class="gallery">
         <figure>
           <a href="assets/screens/decks.webp"><img src="assets/screens/decks.webp" width="1200" height="1536" alt="牌组首页：每行显示新卡、学习中与待复习数量"></a>
@@ -108,12 +108,14 @@
     <section class="wrap" id="features">
       <h2>功能</h2>
       <ul class="feature-list">
-        <li><strong>本地导入</strong>：选择或分享 <code>.apkg</code>，包内图片与音频一并入库；失败回滚，不留半套牌组。</li>
-        <li><strong>分页浏览</strong>：牌组与卡片按屏高固定每页条数，底部翻页条，不做无限滚动。</li>
-        <li><strong>四档评分</strong>：重来 / 困难 / 良好 / 容易，间隔由 rslib 按牌组原有调度计算；音量键可翻面与评分。</li>
-        <li><strong>整卡渲染</strong>：支持常见 HTML 子集、图片等比缩放与音频播放，题答分隔线按墨水屏对比度调整。</li>
-        <li><strong>今日统计</strong>：复习数、正确率、用时、到期量与卡片构成，两页翻完。</li>
-        <li><strong>三种语言</strong>：English / 简体中文 / 繁體中文，默认跟随系统，也可在设置页固定。</li>
+        <li><strong>本地导入</strong>：选择或分享 <code>.apkg</code>，包内图片与音频一并入库；可选保留牌组配置与学习进度；失败回滚，不留半套牌组。</li>
+        <li><strong>备份、导出与恢复</strong>：每日自动备份；导出 <code>.apkg</code> 或整库 <code>.colpkg</code>；从本机备份或外部 <code>.colpkg</code> 恢复，恢复前自动保存安全备份，失败回退。</li>
+        <li><strong>分页浏览与搜索</strong>：牌组与卡片按屏高固定每页条数，不无限滚动；支持关键词、<code>deck:</code>、<code>tag:</code>、<code>is:</code> 等搜索语法。</li>
+        <li><strong>四档评分与整理</strong>：重来 / 困难 / 良好 / 容易，间隔由 rslib 按牌组原有调度计算；支持撤销、搁置、暂停卡片恢复、标记难卡；长卡按屏分页；音量键/翻页键可翻面与评分。</li>
+        <li><strong>整卡渲染</strong>：支持常见 HTML 子集、图片等比缩放、音频播放/自动播放与重播，题答分隔线按墨水屏对比度调整。</li>
+        <li><strong>统计与媒体空间</strong>：复习数、正确率、用时、到期量、卡片构成与积压/负载；查看存储占用，检查并清理未引用媒体、查看缺失媒体。</li>
+        <li><strong>可选 AnkiWeb 手动同步</strong>：在设置中主动登录后手动同步；密码不保存，host key 加密保存在本机。默认不联网，无后台自动同步。</li>
+        <li><strong>三种语言</strong>：English / 简体中文 / 繁體中文，默认跟随系统，也可在设置页固定；字号 18 / 22 / 26sp。</li>
       </ul>
     </section>
 
@@ -131,26 +133,26 @@
 
     <section class="wrap" id="privacy">
       <h2>隐私</h2>
-      <p>0.1.0 不申请网络权限，没有账号体系，没有广告、统计 SDK 或崩溃上报。牌组、媒体与学习记录只写入应用私有目录；卸载即删除。二期接入 AnkiWeb 官方同步后才会申请网络访问与 AnkiWeb 账号。</p>
-      <p class="note">导入的牌组内容来自你自己的文件，0.1.0 不会上传任何数据；二期的 AnkiWeb 同步由你主动开启。</p>
+      <p>0.2.0 没有广告、统计 SDK 或崩溃上报。牌组、媒体与学习记录写入应用私有目录，卸载即删除；自动/手动备份与导出均在本地完成。应用声明了网络权限，但只在你在设置中主动登录 AnkiWeb 并点击同步时访问 AnkiWeb 官方同步服务（sync.ankiweb.net）；未登录或未触发同步时不会主动联网，也没有后台自动同步。</p>
+      <p class="note">同步时使用 AnkiWeb 账号与密码登录，密码只用于当次登录、不保存；同步令牌（host key）使用 Android Keystore 加密保存在本机，退出登录会清除。导入的牌组内容来自你自己的文件，应用不会上传到其它服务。</p>
     </section>
 
     <section class="wrap" id="download">
       <h2>下载</h2>
-      <p>0.1.0 是测试版（pre-release），按 ABI 拆分为两个包，按设备任选其一；签名一致，可覆盖升级。发布包与校验文件都在 GitHub Releases。</p>
+      <p>0.2.0 是测试版（pre-release），按 ABI 拆分为两个包，按设备任选其一；签名与 0.1.0 一致，可覆盖升级。发布包与校验文件都在 GitHub Releases。</p>
       <table class="abi">
         <thead>
           <tr><th>文件</th><th>适用设备</th><th>体积</th></tr>
         </thead>
         <tbody>
-          <tr><td><code>inkdeck-0.1.0-arm64-v8a.apk</code></td><td>绝大多数 2017 年后的 Android 设备与 arm64 墨水屏</td><td>22 MB</td></tr>
-          <tr><td><code>inkdeck-0.1.0-armeabi-v7a.apk</code></td><td>32 位老设备、Kindle 改造路线</td><td>约 19 MB</td></tr>
+          <tr><td><code>inkdeck-0.2.0-arm64-v8a.apk</code></td><td>绝大多数 2017 年后的 Android 设备与 arm64 墨水屏</td><td>约 24 MB</td></tr>
+          <tr><td><code>inkdeck-0.2.0-armeabi-v7a.apk</code></td><td>32 位老设备（如墨案 InkPad X）、Kindle 改造路线</td><td>约 20 MB</td></tr>
         </tbody>
       </table>
       <p class="actions">
         <a class="button" href="https://github.com/Selwiro/inkdeck/releases">前往 Releases 下载</a>
       </p>
-      <p class="note">安装后首次启动即可导入牌组；从 debug 包切换需先卸载。完整性校验见 Release 附带的 <code>SHA256SUMS.txt</code>。</p>
+      <p class="note">安装后首次启动即可导入牌组；从 debug 包切换需先卸载。0.2.0 的回归与发布验证主要在 Android 14 模拟器完成，墨案 InkPad X 真机复测仍待补。完整性校验见 Release 附带的 <code>SHA256SUMS.txt</code>。</p>
     </section>
   </main>
 
