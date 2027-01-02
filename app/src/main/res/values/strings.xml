@@ -267,6 +267,8 @@
     <string name="backup_path">Folder: %1$s</string>
     <string name="backup_keep">Kept %1$d of %2$d backups (oldest are pruned)</string>
     <string name="backup_now">Back up now</string>
+    <string name="restore_failed">Restore failed: %1$s</string>
+    <string name="restore_invalid_package">This is not a valid backup package.</string>
     <string name="backup_restore_title">Restore from backup</string>
     <string name="backup_restore_note">Restoring replaces all current decks and study progress. A safety copy of the current library is saved first.</string>
     <string name="backup_restore_pick">Choose .colpkg file</string>

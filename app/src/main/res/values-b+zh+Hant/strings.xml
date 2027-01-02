@@ -258,6 +258,8 @@
     <string name="backup_path">備份目錄：%1$s</string>
     <string name="backup_keep">已保留 %1$d / %2$d 份（超出自動清理）</string>
     <string name="backup_now">立即備份</string>
+    <string name="restore_failed">恢復失敗：%1$s</string>
+    <string name="restore_invalid_package">這不是有效的備份包。</string>
     <string name="backup_restore_title">從備份恢復</string>
     <string name="backup_restore_note">恢復會替換目前全部牌組與學習記錄；恢復前會自動儲存一份目前庫的安全備份。</string>
     <string name="backup_restore_pick">選擇 .colpkg 檔案</string>

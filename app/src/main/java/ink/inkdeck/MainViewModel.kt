@@ -426,7 +426,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private suspend fun restoreInternal(file: File) {
-        if (!isValidColpkg(file)) error("invalid backup package")
+        if (!isValidColpkg(file)) {
+            error(AppLocale.wrap(getApplication()).getString(R.string.restore_invalid_package))
+        }
         val safetyDir = File(app.filesDir, "safety").apply { mkdirs() }
         val safety = File(safetyDir, "safety-${System.currentTimeMillis()}.colpkg")
         // 先导出当前库（含媒体）；失败则不动当前集合。

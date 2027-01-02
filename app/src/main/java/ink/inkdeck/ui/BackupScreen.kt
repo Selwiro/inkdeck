@@ -220,7 +220,7 @@ private fun RestorePage(
             size = 14.sp,
         )
         is BackupUiState.Failed -> InkText(
-            text = stringResource(R.string.export_failed, state.message),
+            text = stringResource(R.string.restore_failed, state.message),
             size = 14.sp,
         )
         else -> Unit
