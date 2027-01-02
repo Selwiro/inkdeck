@@ -79,6 +79,50 @@
   `hog /hɒɡ/ ★☆☆☆☆`、释义段落、带边框的例句列表、引用）逐行还原；
   复习页四档按钮改为两行等高等宽（`重来 / <1分`、`困难 / <6分`、`良好 / <10分`、`容易 / 3天`）。
 
+## 按屏分页与大字号的尺寸预留（T062，2027-01-02 修复）
+
+`HtmlContent` 在 `BoxWithConstraints` 里按估算高度把块切页，页尾显示上一页/下一页与页码；
+只要有多页，`LaunchedEffect` 通过 `onLastPage` 告诉学习页当前是否最后一页，未到末页时
+「显示答案」与四档评分（以及音量键翻面/评分）都不可用。换卡或翻面时页状态归零。
+
+**根因与教训**：分页预算必须和实际布局用同一套缩放。早期预留写死 60dp（音频条、分页条各一份），
+18sp 下刚好够用，但 26sp 时重播按钮与分页按钮各自按 `inkDp(48.dp)` 放大到约 69dp（含间距约 77dp），
+预算每页多出约 34dp——内容一多，分页条被挤出正文区，`onLastPage` 永远等不到末页，
+评分按钮置灰且用户翻不到下一页。**凡是“分页/整页”布局里预留的非正文区域，都必须用与组件相同的
+`inkDp` 尺寸，并给状态行（如播放失败提示）留固定高度。**
+
+现在的预算：
+
+```kotlin
+val audioReserve = if (soundNames.isNotEmpty()) inkDp(48.dp) + 8.dp + inkDp(24.dp) else 0.dp // 重播按钮 + 上下 4dp + 失败提示行
+val pagerReserve = inkDp(48.dp) + 8.dp                                                      // 页码按钮行 + 8dp 间隔
+val available = heightDp - audioReserve.value - pagerReserve.value - 8f                      // 再留 8dp 安全量
+```
+
+估算与拆分规则（`HtmlContent.kt`）：
+
+- 段落：字符数 ÷（正文宽度 ÷ 字号×0.62）估算行数；带 `bullet`（`ul/ol` 的 `li`）的段落
+  在算宽度时扣掉符号与 8dp 间距，否则会少算行数；每块另加 6dp 安全量。
+- `Group`（带边框/内边距的容器，如例句列表）比一页还高时，`splitOversizedGroups` 把子块
+  按预算拆成多个同款样式的 Group 片段分别上页（边框会在每页重复，内容不丢）。
+- 单个叶子块（极长段落/大图）仍可能超过一页——这是无 WebView 近似分页的已知边界，
+  遇到极端模板需要继续细分。
+
+**验证（AVD milenote API 34，1080×2400，420dpi，debug）**
+
+- 修复前 26sp：hog 答案标称 `1 / 3 页`，点到第 2 页后内容被底部操作区裁切、分页条被挤出屏、
+  四档评分置灰且无法继续（截图可复现：`HtmlContent` 固定 60dp 预算）。
+- 修复后 26sp：hog 答案 5 页、问题 1 页；runt 问题 2 页、答案 5 页；逐页用 uiautomator
+  读取正文块底边与分页条顶边，差值 64–126px，均在屏内；末页四档按钮 clickable=true（可用），
+  第 4/5 页音量键不翻面/不评分，第 5/5 页音量下=良好、音量上=重来。
+- 18sp 回归：答案仍为 2 页，第 2 页正文底边距分页条 54px，四档按钮可用。
+
+复现：设置切 26sp → 打开 `English` 牌组 → 显示答案 → 点「下一页」逐页看；
+`adb shell input keyevent 25`（音量下）/`24`（音量上）在非末页应无动作。
+
+可复用代码：`ui/html/HtmlContent.kt` 的 `HtmlContent`、`paginateBlocks`、`splitOversizedGroups`、
+`estimateBlockHeight`；`ui/ReviewScreen.kt` 的 `atLastPage` 与 `HardwareKeys.onVolumeDown/Up`。
+
 ## 踩到的坑
 
 ### 坑一：两个 `weight(1f)` 把卡片挤成半屏

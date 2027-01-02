@@ -29,7 +29,7 @@
 
 ## 关于页（T037）
 
-- 设置第 2 页「关于」进入；4 页固定展示：① 版本（`BuildConfig.VERSION_NAME` / `VERSION_CODE`，当前 `0.1.0 (1)`）
+- 设置第 3 页「关于」进入；4 页固定展示：① 版本（`BuildConfig.VERSION_NAME` / `VERSION_CODE`，当前 `0.1.0 (1)`）
   与 AGPL-3.0-or-later 说明；② 源码 `https://github.com/Selwiro/inkdeck` 与发布页地址，各带「复制」按钮
   （`ClipboardManager.setPrimaryClip`，成功后按钮显示「已复制」，系统显示剪贴板提示）；③ 运行时第三方组件；
   ④ 0.2 预留条目（JLaTeXMath GPL-2.0-or-later、内置开源字体）。
@@ -44,14 +44,36 @@
 
 ## 设置分页
 
-把设置拆成两页是为了 26sp 小屏：单页加上「备份与导出 / 关于」后，`更多` 一行被底部导航挤出屏幕且没有滚动。
-现在第 1 页是字号 / 语言 / 对比度，第 2 页是整屏刷新 / 备份与导出 / 关于 / 持久化说明；音量和分页条翻页。
-三档字号在 1080×2400 模拟器上两页都不裁切，`设置立即生效，重启后保持。` 在 26sp 也完整可见。
+把设置拆成固定多页是为了 26sp 小屏：单页加上更多入口后，底部的行会被底部导航挤出屏幕且没有滚动。
+现在共 3 页：① 字号 / 语言 / 对比度；② 整屏刷新 / 自动播放音频 / 硬件键配置 / 按键测试；
+③ AnkiWeb 同步 / 媒体与空间 / 备份与导出 / 关于 / 持久化说明。音量和分页条翻页。
+三档字号在 1080×2400 模拟器上三页都不裁切，`设置立即生效，重启后保持。` 在 26sp 也完整可见。
+26sp 下设置页由 `next`/`prev` 或卷/翻页键翻页；按键测试页在 26sp 下当前配置、切换按钮、
+提示与最近按键名全部可见。
+
+## 媒体与空间（T057，2027-01-02 改为 4 页）
+
+- 入口：设置第 3 页「媒体与空间」。4 页固定展示，不分滚动：
+  1. **存储占用**：集合数据库 / 媒体 / 自动备份 / 安全备份 / 缓存 5 行；
+  2. **媒体检查**：未引用 / 缺失计数 + 「重新检查」「把 N 个未引用文件移入回收站」「清空媒体回收站」；
+     清理/清空的结果文案也只在本页显示；
+  3. **未引用媒体**列表；4. **缺失媒体**列表。
+- 每页最多列 17 个文件名，超出显示「…另有 N 个」；这是为了 26sp 下 17 行 + 提示行仍能整页放下
+  （旧上限 20 行在 26sp 会把第 20 行与提示挤出屏幕）。
+- 清理确认页替换整页内容（标题 / 将移入 N 个 / 移入回收站 / 取消），确认期间分页条与音量键不翻页。
+- `blocked` 由 `MainActivity` 传入：导入中/备份中/导出中/恢复中。导入期间底部导航隐藏且返回被拦，
+  实际无法进入本页；清理动作自身也会在 `blocked || busy` 时直接 return，后端又是单线程执行。
+- 零字节文件会被上游 `CheckMedia` 忽略：构造未引用测试文件要写入非零内容（如 3 字节）。
+- 验证（AVD milenote API 34，1080×2400）：18sp 与 26sp 四页均完整；26sp 下 25 个 3 字节未引用文件
+  显示 17 行 + 「…另有 8 个」（内容底边 y=2023，分页条顶 y≈2098）；清理确认页两按钮可见；
+  确认后提示「已把 25 个文件移入回收站。」、未引用归零；清空后 `files/anki/media.trash` 为空。
+  缺失 1 个 mp3 时概览计数 1、列表列出文件名；从导出 `.colpkg` 恢复后媒体恢复为 6 个。
 
 ## 可复用代码位置
 
 - 暂停卡片：`data/SuspendedCards.kt`、`AnkiRepository.suspendedCards/restoreSuspendedCards`、`ui/SuspendedScreen.kt`
 - 统计入口：`ui/StatsScreen.kt`（3 页）
-- 设置：`ui/SettingsScreen.kt`（2 页）
+- 设置：`ui/SettingsScreen.kt`（3 页）
+- 媒体与空间：`ui/StorageScreen.kt`（4 页）、`data/StorageStats.kt`、`AnkiRepository.checkMedia/trashMediaFiles/emptyTrash`
 - 关于：`data/ThirdPartyNotices.kt`、`ui/AboutScreen.kt`、`docs/licenses/`
 - 测试：`SuspendedCardsTest`、`ThirdPartyNoticesTest`、`FeatureBackendTest`

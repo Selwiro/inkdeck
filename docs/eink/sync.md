@@ -5,7 +5,7 @@
 
 ## 自动化
 
-- `./gradlew testDebugUnitTest`：**87 项通过**（含 `SyncEngineTest` 7 项：登录/登出、普通同步+媒体、全量下载安全备份与替换、全量上传、下载失败回退、中止、登录失败）。
+- `./gradlew testDebugUnitTest`：**91 项通过**（T074 收尾时为 87 项；含 `SyncEngineTest` 7 项：登录/登出、普通同步+媒体、全量下载安全备份与替换、全量上传、下载失败回退、中止、登录失败）。
 - `./gradlew connectedDebugAndroidTest`：**41 项通过**（含 `SyncAuthStoreTest` 加密存储）；正常运行时真实账号用例因没有凭据文件而自动跳过。
 - `SyncLoginIntegrationTest` 需要真实 AnkiWeb 账号；只有把本机 `ankiweb-test.env`（仓库外、权限 600）临时推到应用 cache 才会执行，测后删除，不进入 CI、不写日志。
 
@@ -22,7 +22,7 @@ adb shell am instrument -w -e class ink.inkdeck.data.SyncLoginIntegrationTest \
 
 ## 模拟器冒烟
 
-- [x] 设置第 2 页出现「AnkiWeb 同步」入口，18sp 下无裁切。
+- [x] 设置第 3 页出现「AnkiWeb 同步」入口（收尾调整后），18sp/26sp 下无裁切。
 - [x] 进入同步页显示邮箱/密码输入与登录按钮（未登录时）；无 `FATAL EXCEPTION`。
 - [x] `./gradlew testDebugUnitTest` / `connectedDebugAndroidTest` 通过。
 - [x] 在 UI 中手动输入测试账号/密码登录成功；点击「立即同步」得到「没有需要同步的更改」；点击「退出登录」回到登录页且密码输入框已清空（修复了退出后密码仍留在输入框的问题）。

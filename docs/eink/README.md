@@ -14,7 +14,7 @@
 
 - **无动画、无涟漪、无 Spinner**：`Theme.Inkdeck` 关闭窗口动画与 Activity 过渡；按钮用描边 + 无 indication 的 `clickable`。
 - **点击目标不小于 48dp**，主要操作放在单手可达区（下半屏）。
-- 支持音量键翻卡/评分：牌组/卡片/统计页用音量键翻页，学习页音量下翻面或「良好」、音量上加「重来」；按键由页面消费，到边界不漏给系统音量面板，长按重复事件被忽略。
+- 支持硬件键翻卡/评分：设置可选音量键（默认）/翻页键/两者；牌组/卡片/统计/设置/备份等分页页面按键翻页，学习页下键翻面或「良好」、上键「重来」，长卡未到末页时按键不翻面/不评分。路由在 `Activity.dispatchKeyEvent`（避免 Compose 焦点先消费翻页/方向键），按键由页面消费，到边界不漏给系统音量面板，长按重复事件被忽略，详见 [hardware-keys.md](hardware-keys.md)。
 - 不用平滑滚动与嵌套滚动：分页或整屏重绘替代。
 
 ## 刷新
@@ -37,10 +37,13 @@
 | 导出与自动备份 | `ui/BackupScreen.kt`、`data/BackupStore.kt`、`MainViewModel`，见 [backup.md](backup.md) |
 | 复习撤销 / 搁置 | `ui/ReviewScreen.kt`、`data/ReviewSessionStore.kt`，见 [review-actions.md](review-actions.md) |
 | 暂停卡片 / 关于 / 设置与统计分页 | `ui/SuspendedScreen.kt`、`ui/AboutScreen.kt`、`ui/SettingsScreen.kt`、`ui/StatsScreen.kt`，见 [library-pages.md](library-pages.md) |
+| 媒体与空间（4 页固定分页） | `ui/StorageScreen.kt`、`data/StorageStats.kt`，见 [library-pages.md](library-pages.md) |
 | 牌组选项（只读） | `ui/DeckOptionsScreen.kt`、`data/DeckOptions.kt`，见 [deck-options.md](deck-options.md) |
 | LaTeX 已有图片与缺图降级（T039 中间态） | `data/LatexSupport.kt`、`data/AnkiRepository.kt`（ExtractLatex）、`ui/MediaViews.kt`，见 [card-rendering.md](card-rendering.md) 的 LaTeX 小节 |
 | 音频自动播放 / 重播 | `ui/MediaViews.kt`（SoundPlayer 队列）、`data/SettingsStore.kt`，见 [audio.md](audio.md) |
 | 搜索与卡片浏览器 | `ui/SearchScreen.kt`、`data/SearchCards.kt`，见 [search.md](search.md) |
+| 长卡按屏分页与字号预留 | `ui/html/HtmlContent.kt`、`ui/ReviewScreen.kt`，见 [card-rendering.md](card-rendering.md) 的分页小节 |
+| 硬件键路由与按键测试 | `MainActivity.kt`（`dispatchKeyEvent`）、`ui/HardwareKeys.kt`、`ui/KeyTestScreen.kt`、`ui/SettingsScreen.kt`，见 [hardware-keys.md](hardware-keys.md) |
 
 ## 尺寸基线
 
@@ -66,3 +69,4 @@
 | 2026-11-18 | AVD milenote（API 34） | debug | 默认字号按屏宽分档（T027） | 模拟器看不出 | 模拟器看不出 | 360/720/906/1280dp → 18/22/26/26sp；用户手选的字号跨重启、跨宽度保持 |
 | 2026-12-30 | AVD milenote（API 34） | debug | T033–T037 新页面（备份/暂停卡片/关于/设置与统计分页） | 模拟器看不出 | 模拟器看不出 | 18/22/26sp 逐页无裁切；备份页、设置、统计改为 2/2/3 页固定分页；学习页撤销/搁置在评分条上方 48dp 行内，26sp 不裁切 |
 | 2026-12-30 | AVD milenote（API 34） | debug | T038 牌组选项、T039 LaTeX 图片/缺图降级、T042 音频自动/重播、T043 搜索 | 模拟器看不出 | 模拟器看不出 | 18/26sp 页面完整（22 位于两者之间按同一比例）；LaTeX 图片正常显示、缺图显示等宽源码+公式未渲染；音频自动播放每面一次、重播可用、关闭后重启保持关闭；搜索分页/空结果/非法语法/暂停入口正常 |
+| 2027-01-02 | AVD milenote（API 34） | debug | 0.2.0 回归收尾：26sp 同步/复习/媒体与空间、硬件键、外部 SAF 恢复 | 模拟器看不出 | 模拟器看不出 | 媒体与空间改 4 页、列表每页 17 项后 26sp 无裁切；长卡分页的重播条/分页条预留改用 `inkDp` 并拆分超页 Group 后，26sp 答案 5 页逐页完整、末页可评分（修复前第 2 页被裁且评分置灰卡死）；18sp 答案 2 页正常；硬件键路由改到 `dispatchKeyEvent` 后翻页/方向键可被按键测试页显示。真机观感仍待 InkPad X |
