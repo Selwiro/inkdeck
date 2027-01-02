@@ -321,8 +321,15 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
-        val isHardwareKey = keyCode == KeyEvent.KEYCODE_VOLUME_UP ||
+    /**
+     * 硬件键在进入视图树之前统一路由。
+     *
+     * 必须在 [dispatchKeyEvent] 而不是 `onKeyDown` 处理：Compose 焦点系统会先消费
+     * 方向键/翻页键做焦点移动，导致按键测试页与「翻页键/两者」配置收不到这些键。
+     */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val keyCode = event.keyCode
+        val isActionKey = keyCode == KeyEvent.KEYCODE_VOLUME_UP ||
             keyCode == KeyEvent.KEYCODE_VOLUME_DOWN ||
             keyCode == KeyEvent.KEYCODE_PAGE_UP ||
             keyCode == KeyEvent.KEYCODE_PAGE_DOWN ||
@@ -330,9 +337,13 @@ class MainActivity : ComponentActivity() {
             keyCode == KeyEvent.KEYCODE_DPAD_DOWN ||
             keyCode == KeyEvent.KEYCODE_DPAD_CENTER ||
             keyCode == KeyEvent.KEYCODE_CAMERA
-        if (isHardwareKey && HardwareKeys.onRawKey != null) {
-            if ((event?.repeatCount ?: 0) > 0) return true
-            HardwareKeys.handleRaw(keyCode)
+        if (!isActionKey) return super.dispatchKeyEvent(event)
+
+        // 按键测试页优先接收原始物理键：不经过映射，也不让 Compose 焦点消费。
+        if (HardwareKeys.onRawKey != null) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                HardwareKeys.handleRaw(keyCode)
+            }
             return true
         }
 
@@ -349,7 +360,7 @@ class MainActivity : ComponentActivity() {
             SettingsStore.KEY_PROFILE_BOTH -> isVolume || isPaging
             else -> isVolume
         }
-        if (!allowed) return super.onKeyDown(keyCode, event)
+        if (!allowed) return super.dispatchKeyEvent(event)
 
         val routedKey = when (keyCode) {
             KeyEvent.KEYCODE_VOLUME_DOWN,
@@ -366,13 +377,14 @@ class MainActivity : ComponentActivity() {
         }
         if (routedKey == KeyEvent.KEYCODE_VOLUME_DOWN || routedKey == KeyEvent.KEYCODE_VOLUME_UP) {
             if (HardwareKeys.hasHandler(routedKey)) {
-                // 长按产生的重复事件只消费、不执行：否则按住音量键会连续评分。
-                if ((event?.repeatCount ?: 0) > 0) return true
-                HardwareKeys.handle(routedKey)
+                // 长按产生的重复事件只消费、不执行：否则按住音量/翻页键会连续评分。
+                if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                    HardwareKeys.handle(routedKey)
+                }
                 return true
             }
         }
-        return super.onKeyDown(keyCode, event)
+        return super.dispatchKeyEvent(event)
     }
 
     private companion object {

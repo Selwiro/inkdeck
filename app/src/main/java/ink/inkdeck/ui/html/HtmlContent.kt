@@ -43,6 +43,7 @@ import ink.inkdeck.ui.LocalInkBodySize
 import ink.inkdeck.ui.LocalInkColors
 import ink.inkdeck.ui.MediaImage
 import ink.inkdeck.ui.SoundButton
+import ink.inkdeck.ui.inkDp
 import kotlin.math.ceil
 
 /**
@@ -77,7 +78,15 @@ fun HtmlContent(
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val widthDp = maxWidth.value
         val heightDp = maxHeight.value
-        val available = heightDp - if (soundNames.isNotEmpty()) 60f else 0f - 60f
+        // 重播条与分页条都会随字号缩放（inkDp），预留必须用同一套尺寸，不能写死 60dp；
+        // 重播条还要给播放失败时的静态提示留一行的高度，避免状态出现时把分页条挤出去。
+        val audioReserve = if (soundNames.isNotEmpty()) {
+            inkDp(48.dp) + 8.dp + inkDp(24.dp)
+        } else {
+            0.dp
+        }
+        val pagerReserve = inkDp(48.dp) + 8.dp
+        val available = heightDp - audioReserve.value - pagerReserve.value - 8f
         val pages = remember(blocks, widthDp, available, bodySizeSp, scrollable) {
             if (!scrollable || !available.isFinite() || available <= 0f) {
                 listOf(blocks)
@@ -138,7 +147,7 @@ fun HtmlContent(
  * 按可用高度估算切页。正文按字符数/字号估算行数，图片按固定最大高度预留；
  * 这是无 WebView 的近似分页，单个超长块仍可能占满一页并溢出。
  */
-private fun paginateBlocks(
+internal fun paginateBlocks(
     blocks: List<RenderBlock>,
     widthDp: Float,
     heightDp: Float,
@@ -146,10 +155,11 @@ private fun paginateBlocks(
 ): List<List<RenderBlock>> {
     if (blocks.isEmpty()) return listOf(emptyList())
     val limit = heightDp.coerceAtLeast(120f)
+    val units = splitOversizedGroups(blocks, widthDp, limit, bodySizeSp)
     val pages = mutableListOf<MutableList<RenderBlock>>()
     var current = mutableListOf<RenderBlock>()
     var used = 0f
-    blocks.forEach { block ->
+    units.forEach { block ->
         val estimated = estimateBlockHeight(block, widthDp, bodySizeSp)
         if (current.isNotEmpty() && used + estimated > limit) {
             pages += current
@@ -163,11 +173,59 @@ private fun paginateBlocks(
     return pages.ifEmpty { listOf(emptyList()) }
 }
 
-private fun estimateBlockHeight(block: RenderBlock, widthDp: Float, bodySizeSp: Float): Float = when (block) {
+/**
+ * 单个 Group（例如带边框/内边距的词条容器）比一页还高时，整组放进一页必然溢出。
+ * 这里把它的子块按页预算拆成若干同款样式的 Group 片段，使长词条也能逐页读完；
+ * 只有单个叶子块仍可能超过一页（既有近似分页的已知限制）。
+ */
+internal fun splitOversizedGroups(
+    blocks: List<RenderBlock>,
+    widthDp: Float,
+    limit: Float,
+    bodySizeSp: Float,
+): List<RenderBlock> {
+    val out = mutableListOf<RenderBlock>()
+    for (block in blocks) {
+        if (block !is RenderBlock.Group || estimateBlockHeight(block, widthDp, bodySizeSp) <= limit) {
+            out += block
+            continue
+        }
+        val innerWidth = (widthDp - block.style.padding * 2f).coerceAtLeast(120f)
+        val overhead = block.style.marginTop + block.style.marginBottom + block.style.padding * 2f + 6f
+        val childLimit = (limit - overhead).coerceAtLeast(80f)
+        val children = splitOversizedGroups(block.blocks, innerWidth, childLimit, bodySizeSp)
+        if (children.isEmpty()) {
+            out += block
+            continue
+        }
+        var current = mutableListOf<RenderBlock>()
+        var used = 0f
+        fun flush() {
+            if (current.isNotEmpty()) {
+                out += RenderBlock.Group(block.style, current)
+                current = mutableListOf()
+                used = 0f
+            }
+        }
+        for (child in children) {
+            val estimated = estimateBlockHeight(child, innerWidth, bodySizeSp)
+            if (current.isNotEmpty() && used + estimated > childLimit) flush()
+            current += child
+            used += estimated
+        }
+        flush()
+    }
+    return out
+}
+
+internal fun estimateBlockHeight(block: RenderBlock, widthDp: Float, bodySizeSp: Float): Float = when (block) {
     is RenderBlock.Paragraph -> {
         val fontSize = block.spans.maxOfOrNull { it.style.sizeSp ?: bodySizeSp } ?: bodySizeSp
         val textLength = block.spans.sumOf { it.text.length }.coerceAtLeast(1)
-        val charsPerLine = (widthDp / (fontSize * 0.62f)).coerceAtLeast(6f)
+        // 带项目符号的段落左侧还有符号与间距，正文可用宽度要扣掉，否则会少算行数。
+        val textWidth = (widthDp - if (block.bullet != null) bodySizeSp + 8f else 0f)
+            .coerceAtLeast(60f)
+        val charsPerLine = (textWidth / (fontSize * 0.62f)).coerceAtLeast(6f)
         val lines = ceil(textLength / charsPerLine).coerceAtLeast(1f)
         val lineHeight = block.style.lineHeight ?: 1.35f
         lines * fontSize * lineHeight +

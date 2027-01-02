@@ -30,7 +30,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/** 媒体与空间管理（T057）：体积、媒体检查、未引用文件清理。 */
+/**
+ * 媒体与空间管理（T057）：体积、媒体检查、未引用文件清理。
+ *
+ * 四页固定展示：存储占用 / 媒体检查 / 未引用媒体列表 / 缺失媒体列表。
+ * 26sp 下整页可以放下，不依赖滚动；全部操作在「媒体检查」页。
+ */
 @Composable
 fun StorageScreen(
     repository: AnkiRepository,
@@ -71,7 +76,7 @@ fun StorageScreen(
 
     DisposableEffect(page, confirming) {
         HardwareKeys.onVolumeDown = {
-            if (!confirming && page < 3) page += 1
+            if (!confirming && page < 4) page += 1
             true
         }
         HardwareKeys.onVolumeUp = {
@@ -124,9 +129,9 @@ fun StorageScreen(
                 InkDivider()
                 PagerBar(
                     page = page,
-                    pageCount = 3,
+                    pageCount = 4,
                     onPrev = { if (!confirming) page = (page - 1).coerceAtLeast(1) },
-                    onNext = { if (!confirming) page = (page + 1).coerceAtMost(3) },
+                    onNext = { if (!confirming) page = (page + 1).coerceAtMost(4) },
                     modifier = Modifier.padding(horizontal = inkDp(20.dp)),
                 )
                 Spacer(Modifier.height(inkDp(4.dp)))
@@ -144,23 +149,23 @@ fun StorageScreen(
             )
             return@InkPageScaffold
         }
-        if (message != null) {
-            InkText(text = message.orEmpty(), size = 16.sp, weight = FontWeight.Medium)
-            Spacer(Modifier.height(inkDp(6.dp)))
-        }
         when (page) {
-            1 -> OverviewPage(
+            1 -> SizesPage(
                 stats = stats,
+                error = error,
+            )
+            2 -> MediaCheckPage(
                 check = check,
                 loading = loading,
                 error = error,
                 blocked = blocked,
                 busy = busy,
+                message = message,
                 onReload = { reloadKey++ },
                 onClean = { confirming = true },
                 onEmptyTrash = ::emptyTrash,
             )
-            2 -> FileListPage(
+            3 -> FileListPage(
                 title = stringResource(R.string.storage_list_unused),
                 names = check?.unused.orEmpty(),
                 emptyText = stringResource(R.string.storage_no_unused),
@@ -175,16 +180,9 @@ fun StorageScreen(
 }
 
 @Composable
-private fun OverviewPage(
+private fun SizesPage(
     stats: StorageStats?,
-    check: MediaCheckResult?,
-    loading: Boolean,
     error: String?,
-    blocked: Boolean,
-    busy: Boolean,
-    onReload: () -> Unit,
-    onClean: () -> Unit,
-    onEmptyTrash: () -> Unit,
 ) {
     if (error != null) {
         InkText(text = stringResource(R.string.storage_error, error), size = 16.sp)
@@ -200,6 +198,28 @@ private fun OverviewPage(
         InkKeyValueRow(stringResource(R.string.storage_backups), formatBytes(stats.backupBytes))
         InkKeyValueRow(stringResource(R.string.storage_safety), formatBytes(stats.safetyBytes))
         InkKeyValueRow(stringResource(R.string.storage_cache), formatBytes(stats.cacheBytes))
+    }
+}
+
+@Composable
+private fun MediaCheckPage(
+    check: MediaCheckResult?,
+    loading: Boolean,
+    error: String?,
+    blocked: Boolean,
+    busy: Boolean,
+    message: String?,
+    onReload: () -> Unit,
+    onClean: () -> Unit,
+    onEmptyTrash: () -> Unit,
+) {
+    if (message != null) {
+        InkText(text = message, size = 16.sp, weight = FontWeight.Medium)
+        Spacer(Modifier.height(inkDp(6.dp)))
+    }
+    if (error != null) {
+        InkText(text = stringResource(R.string.storage_error, error), size = 16.sp)
+        Spacer(Modifier.height(inkDp(8.dp)))
     }
     Spacer(Modifier.height(inkDp(8.dp)))
     InkSectionTitle(stringResource(R.string.storage_section_media))
@@ -248,6 +268,9 @@ private fun OverviewPage(
     }
 }
 
+/** 每页最多列出的文件名数量；26sp 下 17 行 + “另有 N 个”仍可整页放进 1080×2400 模拟器。 */
+private const val FILE_LIST_LIMIT = 17
+
 @Composable
 private fun FileListPage(title: String, names: List<String>, emptyText: String) {
     InkSectionTitle(stringResource(R.string.storage_list_count, title, names.size))
@@ -256,13 +279,16 @@ private fun FileListPage(title: String, names: List<String>, emptyText: String) 
         InkText(text = emptyText, size = 16.sp)
         return
     }
-    names.take(20).forEach { name ->
+    names.take(FILE_LIST_LIMIT).forEach { name ->
         InkText(text = name, size = 16.sp, maxLines = 1)
         Spacer(Modifier.height(inkDp(2.dp)))
     }
-    if (names.size > 20) {
+    if (names.size > FILE_LIST_LIMIT) {
         Spacer(Modifier.height(inkDp(6.dp)))
-        InkText(text = stringResource(R.string.storage_more_files, names.size - 20), size = 14.sp)
+        InkText(
+            text = stringResource(R.string.storage_more_files, names.size - FILE_LIST_LIMIT),
+            size = 14.sp,
+        )
     }
 }
 

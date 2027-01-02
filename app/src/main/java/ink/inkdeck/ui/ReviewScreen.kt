@@ -78,6 +78,8 @@ fun ReviewScreen(
                 state is ReviewUiState.Showing && state.submitting -> Unit
                 // 空卡不能靠硬件键静默永久暂停：给提示，由用户明确点按底部按钮。
                 state is ReviewUiState.Showing && state.card.broken -> brokenNotice = true
+                // 长卡分页时与页面按钮一致：读到末页之前不能翻面/评分。
+                state is ReviewUiState.Showing && !atLastPage -> Unit
                 state is ReviewUiState.Showing && !state.answerShown -> engine.showAnswer()
                 state is ReviewUiState.Showing -> engine.rate(Rating.GOOD)
             }
@@ -88,6 +90,7 @@ fun ReviewScreen(
             if (state is ReviewUiState.Showing &&
                 !state.card.broken &&
                 state.answerShown &&
+                atLastPage &&
                 !state.submitting
             ) {
                 engine.rate(Rating.AGAIN)
