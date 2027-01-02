@@ -92,9 +92,19 @@ class BackupStore(
     }
 }
 
+/**
+ * 恢复入口只接受 `.colpkg` 文件。
+ *
+ * `.apkg` 与 `.colpkg` 同为 zip 且内部都带 `collection.*`，只看内容无法区分；
+ * 上游 ImportCollectionPackage 会接受 .apkg 并用其中子集替换整个集合，因此必须
+ * 在进入恢复前按文件名后缀拦截。
+ */
+fun isColpkgFileName(name: String?): Boolean =
+    name != null && name.endsWith(".colpkg", ignoreCase = true)
+
 /** 只做容器级校验；真正的 schema/完整性检查由上游 ImportCollectionPackage 完成。 */
 fun isValidColpkg(file: File): Boolean {
-    if (!file.isFile || file.length() == 0L) return false
+    if (!isColpkgFileName(file.name) || !file.isFile || file.length() == 0L) return false
     return runCatching {
         ZipFile(file).use { zip ->
             zip.entries().asSequence().any { entry ->

@@ -89,6 +89,34 @@ class BackupStoreTest {
     }
 
     @Test
+    fun isValidColpkgRequiresColpkgExtension() {
+        val dir = tempDir()
+        try {
+            fun archive(name: String): File {
+                val file = File(dir, name)
+                ZipOutputStream(file.outputStream()).use { zip ->
+                    zip.putNextEntry(ZipEntry("collection.anki2"))
+                    zip.write(byteArrayOf(1))
+                    zip.closeEntry()
+                }
+                return file
+            }
+
+            // .apkg 同为 zip 且也带 collection.*，上游恢复会直接接受它，必须在入口按后缀拦截。
+            assertFalse(isValidColpkg(archive("deck.apkg")))
+            assertFalse(isValidColpkg(archive("deck.zip")))
+            assertTrue(isValidColpkg(archive("backup.colpkg")))
+            assertTrue(isValidColpkg(archive("BACKUP.COLPKG")))
+            assertTrue(isColpkgFileName("inkdeck-collection-20270102-151940.colpkg"))
+            assertFalse(isColpkgFileName("inkdeck-deck-20270102-151940.apkg"))
+            assertFalse(isColpkgFileName("backup.colpkg.zip"))
+            assertFalse(isColpkgFileName(null))
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
     fun storageStatsSeparatesCollectionMediaBackupsSafetyAndCache() {
         val dir = tempDir()
         try {

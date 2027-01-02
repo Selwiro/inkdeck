@@ -2,6 +2,7 @@ package ink.inkdeck
 
 import android.app.Application
 import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -17,6 +18,7 @@ import ink.inkdeck.data.ImportResult
 import ink.inkdeck.data.SearchCardRow
 import ink.inkdeck.data.SearchPage
 import ink.inkdeck.data.exportFileName
+import ink.inkdeck.data.isColpkgFileName
 import ink.inkdeck.data.isValidColpkg
 import ink.inkdeck.data.pruneBackups
 import ink.inkdeck.importing.ImportFailure
@@ -403,6 +405,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (backupWorkActive()) return
         restoreJob = viewModelScope.launch {
             backupState = BackupUiState.Restoring
+            val displayName = queryDisplayName(uri)
+            if (!isColpkgFileName(displayName)) {
+                backupState = BackupUiState.Failed(
+                    AppLocale.wrap(getApplication()).getString(R.string.restore_not_colpkg),
+                )
+                return@launch
+            }
             val temp = File(app.cacheDir, "restore-${UUID.randomUUID()}.colpkg")
             try {
                 withContext(Dispatchers.IO) {
@@ -413,7 +422,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     }
                     restoreInternal(temp)
                 }
-                backupState = BackupUiState.Restored(uri.lastPathSegment ?: "backup.colpkg")
+                backupState = BackupUiState.Restored(displayName ?: "backup.colpkg")
             } catch (cancelled: CancellationException) {
                 backupState = BackupUiState.Idle
                 throw cancelled
@@ -424,6 +433,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
     }
+
+    /** SAF 选择结果的可读文件名；拿不到时回退到 uri 末段，仍拿不到则返回 null。 */
+    private fun queryDisplayName(uri: Uri): String? = runCatching {
+        app.contentResolver.query(
+            uri,
+            arrayOf(OpenableColumns.DISPLAY_NAME),
+            null,
+            null,
+            null,
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) cursor.getString(0) else null
+        }
+    }.getOrNull() ?: uri.lastPathSegment
 
     private suspend fun restoreInternal(file: File) {
         if (!isValidColpkg(file)) {

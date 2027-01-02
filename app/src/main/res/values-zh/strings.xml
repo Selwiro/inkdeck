@@ -260,6 +260,7 @@
     <string name="backup_now">立即备份</string>
     <string name="restore_failed">恢复失败：%1$s</string>
     <string name="restore_invalid_package">这不是有效的备份包。</string>
+    <string name="restore_not_colpkg">请选择 .colpkg 备份文件。</string>
     <string name="backup_restore_title">从备份恢复</string>
     <string name="backup_restore_note">恢复会替换当前全部牌组与学习记录；恢复前会自动保存一份当前库的安全备份。</string>
     <string name="backup_restore_pick">选择 .colpkg 文件</string>
